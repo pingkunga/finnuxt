@@ -1,0 +1,136 @@
+<script setup lang="ts">
+import type { GridRow, HistoryEntry } from '../composables/useUpdateEntry'
+
+const { loadGrid, loadHistory, deleteEntry } = useUpdateEntry()
+const route = useRoute()
+const toast = useToast()
+
+const assets = ref<GridRow[]>([])
+const assetId = ref<string>((route.query.asset as string) ?? '')
+const entries = ref<HistoryEntry[]>([])
+const loading = ref(false)
+const pending = ref<HistoryEntry | null>(null)
+
+const items = computed(() => assets.value.map(a => ({ value: a.assetId, label: `${a.portfolioName} · ${a.assetName}` })))
+
+async function loadEntries() {
+  if (!assetId.value) { entries.value = []; return }
+  loading.value = true
+  try {
+    entries.value = await loadHistory(assetId.value)
+  } catch (e) {
+    toast.add({ title: (e as Error).message, color: 'error' })
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(async () => {
+  assets.value = await loadGrid(true)
+  if (!assetId.value && assets.value.length) assetId.value = assets.value[0]!.assetId
+})
+watch(assetId, loadEntries, { immediate: true })
+
+async function confirmDelete() {
+  if (!pending.value) return
+  try {
+    const res = await deleteEntry(pending.value.transactionId)
+    toast.add({
+      title: 'ลบรายการแล้ว',
+      description: res.laterEntries ? `มี ${res.laterEntries} รายการหลังจากนี้ที่อาจได้รับผล — ตรวจสอบยอดรายการถัดไปอีกครั้ง` : undefined,
+      color: res.laterEntries ? 'warning' : 'success'
+    })
+    pending.value = null
+    await loadEntries()
+  } catch (e) {
+    toast.add({ title: (e as Error).message, color: 'error' })
+  }
+}
+</script>
+
+<template>
+  <div class="space-y-4">
+    <div class="flex flex-wrap items-end gap-3">
+      <div class="mr-auto">
+        <h1 class="text-xl font-semibold">
+          ประวัติการอัปเดต
+        </h1>
+        <p class="text-sm text-muted">
+          ดูและลบรายการที่จดผิด
+        </p>
+      </div>
+      <UFormField label="สินทรัพย์">
+        <USelect v-model="assetId" :items="items" class="w-72" placeholder="เลือกสินทรัพย์" />
+      </UFormField>
+      <UButton to="/update" icon="i-lucide-arrow-left" color="neutral" variant="soft">
+        กลับไปอัปเดตยอด
+      </UButton>
+    </div>
+
+    <UCard v-if="!loading && !entries.length" class="text-center">
+      <p class="py-6 text-muted">
+        ยังไม่มีประวัติของสินทรัพย์นี้
+      </p>
+    </UCard>
+
+    <UCard v-else :ui="{ body: 'p-0 sm:p-0' }">
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[560px] text-sm">
+          <thead class="border-b border-default text-left text-xs text-muted">
+            <tr>
+              <th class="px-3 py-2">
+                วันที่
+              </th>
+              <th class="px-3 py-2 text-right">
+                ยอด
+              </th>
+              <th class="px-3 py-2 text-right">
+                เปลี่ยนจากครั้งก่อน
+              </th>
+              <th class="px-3 py-2">
+                หมายเหตุ
+              </th>
+              <th class="w-10" />
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="e in entries" :key="e.transactionId" class="border-b border-default last:border-0">
+              <td class="px-3 py-2">
+                {{ formatDate(e.date) }}
+              </td>
+              <td class="px-3 py-2 text-right tabular-nums">
+                {{ formatBaht(e.marketValue ?? e.amount) }}
+              </td>
+              <td class="px-3 py-2 text-right tabular-nums" :class="gainColor(e.change)">
+                {{ formatSigned(e.change) }}
+              </td>
+              <td class="px-3 py-2 text-muted">
+                {{ e.note ?? '' }}
+              </td>
+              <td class="px-1">
+                <UButton icon="i-lucide-trash-2" size="xs" color="error" variant="ghost" aria-label="ลบ" @click="pending = e" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </UCard>
+
+    <UModal :open="!!pending" title="ลบรายการนี้?" @update:open="(v: boolean) => { if (!v) pending = null }">
+      <template #body>
+        <p>ลบรายการวันที่ <strong>{{ formatDate(pending?.date) }}</strong> ({{ formatBaht(pending?.marketValue ?? pending?.amount) }})</p>
+        <p class="mt-2 text-sm text-muted">
+          ยอดของรายการหลังจากนี้ไม่ถูกคำนวณใหม่อัตโนมัติ — ระบบจะแจ้งจำนวนรายการที่อาจได้รับผลหลังลบ
+        </p>
+      </template>
+      <template #footer>
+        <UButton color="neutral" variant="ghost" @click="pending = null">
+          ยกเลิก
+        </UButton>
+        <UButton color="error" @click="confirmDelete">
+          ลบ
+        </UButton>
+      </template>
+    </UModal>
+  </div>
+</template>

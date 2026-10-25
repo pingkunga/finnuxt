@@ -1,0 +1,286 @@
+<script setup lang="ts">
+import type { GridRow, RowEdit } from '../composables/useUpdateEntry'
+
+const { loadGrid, save } = useUpdateEntry()
+const toast = useToast()
+
+const rows = ref<GridRow[]>([])
+const edits = reactive<Record<string, RowEdit>>({})
+const errors = reactive<Record<string, string>>({})
+const date = ref(todayIso())
+const advanced = ref(false)
+const loading = ref(true)
+const saving = ref(false)
+
+async function load() {
+  loading.value = true
+  try {
+    rows.value = await loadGrid()
+    for (const r of rows.value) edits[r.assetId] ??= emptyEdit()
+  } catch (e) {
+    toast.add({ title: (e as Error).message, color: 'error' })
+  } finally {
+    loading.value = false
+  }
+}
+onMounted(load)
+
+const edit = (id: string) => edits[id]!
+
+// Group by account, oldest-updated first inside each group (stale rows float up).
+const groups = computed(() => {
+  const map = new Map<string, { name: string, rows: GridRow[] }>()
+  for (const r of rows.value) {
+    if (!map.has(r.portfolioId)) map.set(r.portfolioId, { name: r.portfolioName, rows: [] })
+    map.get(r.portfolioId)!.rows.push(r)
+  }
+  for (const g of map.values()) g.rows.sort((a, b) => (b.daysSinceUpdate ?? 9999) - (a.daysSinceUpdate ?? 9999))
+  return [...map.values()]
+})
+
+const flat = computed(() => groups.value.flatMap(g => g.rows))
+const dirtyRows = computed(() => rows.value.filter(r => isDirty(edits[r.assetId])))
+
+function delta(r: GridRow) {
+  const next = previewValue(r, edits[r.assetId])
+  if (next == null || r.marketValue == null || !isDirty(edits[r.assetId])) return null
+  return next - r.marketValue
+}
+
+// "Copy latest": record today's date with every current value as-is, then tweak what moved.
+function copyLatest() {
+  for (const r of rows.value) {
+    if (r.marketValue != null) edit(r.assetId).marketValue = String(r.marketValue)
+  }
+}
+
+function clearAll() {
+  for (const k of Object.keys(edits)) edits[k] = emptyEdit()
+  for (const k of Object.keys(errors)) delete errors[k]
+}
+
+function focusNext(col: string, index: number) {
+  const el = document.querySelector<HTMLElement>(`[data-cell="${col}-${index + 1}"]`)
+  const input = el?.matches('input') ? el : el?.querySelector('input')
+  input?.focus()
+  input?.select()
+}
+
+async function submit() {
+  if (!dirtyRows.value.length) return
+  saving.value = true
+  for (const k of Object.keys(errors)) delete errors[k]
+  try {
+    const res = await save(date.value, dirtyRows.value.map((r) => {
+      const e = edits[r.assetId]!
+      return {
+        assetId: r.assetId,
+        quantity: parseNum(e.quantity),
+        averageCost: parseNum(e.averageCost),
+        price: parseNum(e.price),
+        marketValue: parseNum(e.marketValue),
+        note: e.note.trim() || null
+      }
+    }))
+    for (const r of res.results) {
+      if (r.ok) edits[r.assetId] = emptyEdit()
+      else errors[r.assetId] = r.error ?? 'บันทึกไม่สำเร็จ'
+    }
+    toast.add({
+      title: res.failed ? `บันทึก ${res.saved} แถว, ไม่สำเร็จ ${res.failed} แถว` : `บันทึก ${res.saved} แถวแล้ว`,
+      color: res.failed ? 'warning' : 'success'
+    })
+    await load()
+  } catch (e) {
+    toast.add({ title: (e as Error).message, color: 'error' })
+  } finally {
+    saving.value = false
+  }
+}
+
+onBeforeRouteLeave(() => {
+  if (dirtyRows.value.length && !window.confirm('มีรายการที่ยังไม่ได้บันทึก ออกจากหน้านี้?')) return false
+})
+
+const numCls = 'w-28 text-right'
+</script>
+
+<template>
+  <div class="space-y-4 pb-20">
+    <div class="flex flex-wrap items-end gap-3">
+      <div class="mr-auto">
+        <h1 class="text-xl font-semibold">
+          อัปเดตยอด
+        </h1>
+        <p class="text-sm text-muted">
+          กรอกเฉพาะแถวที่เปลี่ยน — ช่องที่เว้นว่างจะใช้ค่าล่าสุดต่อให้
+        </p>
+      </div>
+      <UFormField label="วันที่บันทึก">
+        <UInput v-model="date" type="date" />
+      </UFormField>
+      <UButton icon="i-lucide-copy" color="neutral" variant="soft" :disabled="!rows.length" @click="copyLatest">
+        คัดลอกยอดล่าสุด
+      </UButton>
+      <USwitch v-model="advanced" label="แสดงจำนวน/ราคา" />
+    </div>
+
+    <UCard v-if="!loading && !rows.length" class="text-center">
+      <p class="py-6 text-muted">
+        ยังไม่มีสินทรัพย์ให้อัปเดต — <NuxtLink to="/portfolios" class="text-primary underline">เพิ่มบัญชี</NuxtLink> หรือ <NuxtLink to="/import" class="text-primary underline">นำเข้าจากไฟล์</NuxtLink>
+      </p>
+    </UCard>
+
+    <UCard v-else :ui="{ body: 'p-0 sm:p-0' }">
+      <div class="overflow-x-auto">
+        <table class="w-full min-w-[720px] text-sm">
+          <thead class="border-b border-default text-left text-xs text-muted">
+            <tr>
+              <th class="px-3 py-2">
+                สินทรัพย์
+              </th>
+              <th class="px-3 py-2">
+                ล่าสุด
+              </th>
+              <th class="px-3 py-2 text-right">
+                ยอดล่าสุด
+              </th>
+              <template v-if="advanced">
+                <th class="px-3 py-2 text-right">
+                  จำนวน
+                </th>
+                <th class="px-3 py-2 text-right">
+                  ราคา
+                </th>
+                <th class="px-3 py-2 text-right">
+                  ต้นทุนเฉลี่ย
+                </th>
+              </template>
+              <th class="px-3 py-2 text-right">
+                ยอดใหม่
+              </th>
+              <th class="px-3 py-2 text-right">
+                เปลี่ยน
+              </th>
+              <th class="px-3 py-2">
+                หมายเหตุ
+              </th>
+              <th class="w-8" />
+            </tr>
+          </thead>
+          <tbody>
+            <template v-for="g in groups" :key="g.name">
+              <tr class="bg-elevated/50">
+                <td :colspan="advanced ? 10 : 7" class="px-3 py-1.5 text-xs font-semibold text-muted">
+                  {{ g.name }}
+                </td>
+              </tr>
+              <tr v-for="r in g.rows" :key="r.assetId" class="border-b border-default last:border-0" :class="{ 'bg-primary/5': isDirty(edits[r.assetId]) }">
+                <td class="px-3 py-1.5">
+                  <div class="font-medium">
+                    {{ r.assetName }}
+                  </div>
+                  <div class="text-xs text-muted">
+                    {{ CATEGORY_LABELS[r.category] ?? r.category }}
+                  </div>
+                  <div v-if="errors[r.assetId]" class="text-xs text-error">
+                    {{ errors[r.assetId] }}
+                  </div>
+                </td>
+                <td class="px-3 py-1.5">
+                  <UBadge
+                    :color="r.daysSinceUpdate == null ? 'error' : r.daysSinceUpdate > 30 ? 'warning' : 'neutral'"
+                    variant="subtle"
+                    size="sm"
+                  >
+                    {{ relativeDays(r.daysSinceUpdate) }}
+                  </UBadge>
+                </td>
+                <td class="px-3 py-1.5 text-right tabular-nums text-muted">
+                  {{ formatBaht(r.marketValue) }}
+                </td>
+                <template v-if="advanced">
+                  <td class="px-3 py-1.5">
+                    <UInput
+                      v-model="edit(r.assetId).quantity"
+                      inputmode="decimal"
+                      :placeholder="formatNumber(r.quantity)"
+                      :class="numCls"
+                      :data-cell="`qty-${flat.indexOf(r)}`"
+                      @keydown.enter.prevent="focusNext('qty', flat.indexOf(r))"
+                    />
+                  </td>
+                  <td class="px-3 py-1.5">
+                    <UInput
+                      v-model="edit(r.assetId).price"
+                      inputmode="decimal"
+                      :placeholder="formatNumber(r.price)"
+                      :class="numCls"
+                      :data-cell="`price-${flat.indexOf(r)}`"
+                      @keydown.enter.prevent="focusNext('price', flat.indexOf(r))"
+                    />
+                  </td>
+                  <td class="px-3 py-1.5">
+                    <UInput
+                      v-model="edit(r.assetId).averageCost"
+                      inputmode="decimal"
+                      :placeholder="formatNumber(r.averageCost)"
+                      :class="numCls"
+                      :data-cell="`avg-${flat.indexOf(r)}`"
+                      @keydown.enter.prevent="focusNext('avg', flat.indexOf(r))"
+                    />
+                  </td>
+                </template>
+                <td class="px-3 py-1.5">
+                  <UInput
+                    v-model="edit(r.assetId).marketValue"
+                    inputmode="decimal"
+                    :placeholder="advanced ? formatNumber(previewValue(r, undefined)) : 'ไม่เปลี่ยน'"
+                    :class="numCls"
+                    :data-cell="`mv-${flat.indexOf(r)}`"
+                    @keydown.enter.prevent="focusNext('mv', flat.indexOf(r))"
+                  />
+                </td>
+                <td class="px-3 py-1.5 text-right tabular-nums" :class="gainColor(delta(r))">
+                  {{ delta(r) == null ? '' : formatSigned(delta(r)) }}
+                </td>
+                <td class="px-3 py-1.5">
+                  <UInput
+                    v-model="edit(r.assetId).note"
+                    placeholder="–"
+                    class="w-36"
+                    :data-cell="`note-${flat.indexOf(r)}`"
+                    @keydown.enter.prevent="focusNext('note', flat.indexOf(r))"
+                  />
+                </td>
+                <td class="px-1">
+                  <UButton
+                    :to="`/update/history?asset=${r.assetId}`"
+                    icon="i-lucide-history"
+                    size="xs"
+                    color="neutral"
+                    variant="ghost"
+                    aria-label="ดูประวัติ"
+                  />
+                </td>
+              </tr>
+            </template>
+          </tbody>
+        </table>
+      </div>
+    </UCard>
+
+    <!-- Sticky save bar -->
+    <div v-if="dirtyRows.length" class="fixed inset-x-0 bottom-14 z-10 px-4 sm:bottom-4">
+      <div class="mx-auto flex max-w-6xl items-center gap-3 rounded-lg border border-default bg-default p-3 shadow-lg">
+        <span class="mr-auto text-sm">ยังไม่ได้บันทึก <strong>{{ dirtyRows.length }}</strong> แถว</span>
+        <UButton color="neutral" variant="ghost" @click="clearAll">
+          ล้าง
+        </UButton>
+        <UButton :loading="saving" icon="i-lucide-save" @click="submit">
+          บันทึกทั้งหมด
+        </UButton>
+      </div>
+    </div>
+  </div>
+</template>
