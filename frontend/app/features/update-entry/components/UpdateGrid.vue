@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { GridRow, RowEdit } from '../composables/useUpdateEntry'
 
-const { loadGrid, save } = useUpdateEntry()
+const { loadGrid, save, syncPrices } = useUpdateEntry()
 const { t } = useI18n()
 const toast = useToast()
 
@@ -91,6 +91,9 @@ async function submit() {
       title: res.failed ? t('update.savedPartial', { saved: res.saved, failed: res.failed }) : t('update.savedAll', { n: res.saved }),
       color: res.failed ? 'warning' : 'success'
     })
+    // Fire and forget: a slow or failing Yahoo call must never affect saving.
+    const savedIds = res.results.filter(r => r.ok).map(r => r.assetId)
+    if (savedIds.length) syncPrices(savedIds).catch(() => {})
     await load()
   } catch (e) {
     toast.add({ title: (e as Error).message, color: 'error' })

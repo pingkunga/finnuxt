@@ -37,6 +37,7 @@ export interface HistoryEntry {
   price: number | null
   marketValue: number | null
   change: number | null
+  marketPrice: number | null
 }
 
 // Cell text typed by the user. Empty string = "no change" (server carries the latest value forward).
@@ -77,6 +78,8 @@ export function useUpdateEntry() {
     loadGrid: (includeInactive = false) => api.get<GridRow[]>('/api/update-entry', { includeInactive }),
     save: (date: string, rows: { assetId: string, quantity: number | null, averageCost: number | null, price: number | null, marketValue: number | null, note: string | null }[]) =>
       api.post<SaveResponse>('/api/update-entry', { date, rows }),
+    // Best effort: pulls Yahoo prices for the saved assets' tickers into price_history.
+    syncPrices: (assetIds: string[]) => api.post<{ symbol: string, added: number, error: string | null }[]>('/api/price-history/sync', { assetIds }),
     loadHistory: (assetId: string) => api.get<HistoryEntry[]>(`/api/assets/${assetId}/history`),
     deleteEntry: (transactionId: string) => api.del<{ laterEntries: number }>(`/api/transactions/${transactionId}`)
   }

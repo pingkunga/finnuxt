@@ -76,7 +76,7 @@ async function confirmDelete() {
 
     <UCard v-else :ui="{ body: 'p-0 sm:p-0' }">
       <div class="overflow-x-auto">
-        <table class="w-full min-w-[560px] text-sm">
+        <table class="w-full min-w-[640px] text-sm">
           <thead class="border-b border-default text-left text-xs text-muted">
             <tr>
               <th class="px-3 py-2">
@@ -84,6 +84,9 @@ async function confirmDelete() {
               </th>
               <th class="px-3 py-2 text-right">
                 {{ t('history.amount') }}
+              </th>
+              <th class="px-3 py-2 text-right">
+                {{ t('history.marketPrice') }}
               </th>
               <th class="px-3 py-2 text-right">
                 {{ t('history.change') }}
@@ -101,6 +104,9 @@ async function confirmDelete() {
               </td>
               <td class="px-3 py-2 text-right tabular-nums">
                 {{ formatBaht(e.marketValue ?? e.amount) }}
+              </td>
+              <td class="px-3 py-2 text-right tabular-nums text-muted">
+                {{ formatNumber(e.marketPrice) }}
               </td>
               <td class="px-3 py-2 text-right tabular-nums" :class="gainColor(e.change)">
                 {{ formatSigned(e.change) }}

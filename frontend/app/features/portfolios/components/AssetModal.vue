@@ -65,6 +65,9 @@ async function submit() {
         <UFormField :label="t('assetModal.category')">
           <USelect v-model="form.category" :items="categoryItems()" class="w-full" />
         </UFormField>
+        <UFormField :label="t('assetModal.ticker')" :hint="t('assetModal.tickerHint')">
+          <UInput v-model="form.ticker" placeholder="PTT.BK" class="w-full" autocapitalize="characters" />
+        </UFormField>
         <UFormField :label="t('assetModal.unit')" :hint="t('assetModal.unitHint')">
           <USelect v-model="form.unit" :items="unitItems" class="w-full" />
         </UFormField>
