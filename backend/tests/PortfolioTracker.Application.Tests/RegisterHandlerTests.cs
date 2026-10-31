@@ -9,16 +9,6 @@ namespace PortfolioTracker.Application.Tests;
 
 public class RegisterHandlerTests
 {
-    private sealed class TestDb(DbContextOptions<TestDb> o) : DbContext(o), IApplicationDbContext
-    {
-        public DbSet<User> Users => Set<User>();
-        public DbSet<Portfolio> Portfolios => Set<Portfolio>();
-        public DbSet<Asset> Assets => Set<Asset>();
-        public DbSet<Transaction> Transactions => Set<Transaction>();
-        public DbSet<Position> Positions => Set<Position>();
-        public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
-    }
-
     private sealed class FakeHasher : IPasswordHasher
     {
         public string Hash(string password) => "h:" + password;
@@ -33,7 +23,7 @@ public class RegisterHandlerTests
 
     private static RegisterHandler Build(RegistrationOptions options)
     {
-        var db = new TestDb(new DbContextOptionsBuilder<TestDb>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
+        var db = TestDb.Create();
         return new RegisterHandler(db, new FakeHasher(), new TokenIssuer(db, new FakeJwt()), options);
     }
 
