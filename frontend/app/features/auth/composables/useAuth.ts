@@ -9,15 +9,17 @@ export function useAuth() {
     await navigateTo('/')
   }
 
-  async function register(email: string, password: string, displayName: string) {
-    session.set(await api.post<AuthPayload>('/api/auth/register', { email, password, displayName }))
+  async function register(email: string, password: string, displayName: string, inviteCode?: string) {
+    session.set(await api.post<AuthPayload>('/api/auth/register', { email, password, displayName, inviteCode: inviteCode || undefined }))
     await navigateTo('/')
   }
+
+  const loadRegistration = () => api.get<{ open: boolean, inviteRequired: boolean }>('/api/auth/registration')
 
   async function logout() {
     session.clear()
     await navigateTo('/login')
   }
 
-  return { login, register, logout }
+  return { login, register, loadRegistration, logout }
 }

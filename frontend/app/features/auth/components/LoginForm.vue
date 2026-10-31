@@ -1,8 +1,14 @@
 <script setup lang="ts">
 const { t } = useI18n()
-const { login, register } = useAuth()
+const { login, register, loadRegistration } = useAuth()
 const mode = ref<'login' | 'register'>('login')
-const form = reactive({ email: '', password: '', displayName: '' })
+const form = reactive({ email: '', password: '', displayName: '', inviteCode: '' })
+const reg = ref({ open: false, inviteRequired: false })
+
+// If the check fails, hide sign-up; the server enforces the rule anyway.
+onMounted(async () => {
+  try { reg.value = await loadRegistration() } catch { /* keep closed */ }
+})
 const busy = ref(false)
 const error = ref('')
 
@@ -11,7 +17,7 @@ async function submit() {
   busy.value = true
   try {
     if (mode.value === 'login') await login(form.email, form.password)
-    else await register(form.email, form.password, form.displayName)
+    else await register(form.email, form.password, form.displayName, form.inviteCode)
   } catch (e) {
     error.value = (e as Error).message
   } finally {
@@ -47,13 +53,16 @@ async function submit() {
           :autocomplete="mode === 'login' ? 'current-password' : 'new-password'"
         />
       </UFormField>
+      <UFormField v-if="mode === 'register' && reg.inviteRequired" :label="t('auth.inviteCode')">
+        <UInput v-model="form.inviteCode" required class="w-full" autocomplete="off" />
+      </UFormField>
       <UAlert v-if="error" color="error" variant="subtle" :title="error" />
       <UButton type="submit" block :loading="busy">
         {{ mode === 'login' ? t('auth.login') : t('auth.registerSubmit') }}
       </UButton>
     </form>
 
-    <template #footer>
+    <template v-if="reg.open" #footer>
       <button type="button" class="text-sm text-primary" @click="mode = mode === 'login' ? 'register' : 'login'">
         {{ mode === 'login' ? t('auth.toRegister') : t('auth.toLogin') }}
       </button>

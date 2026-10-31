@@ -39,6 +39,7 @@
     "displayName": "Display name",
     "email": "Email",
     "password": "Password",
+    "inviteCode": "Invite code",
     "passwordHelp": "At least 8 characters",
     "toRegister": "No account yet? Sign up",
     "toLogin": "Already have an account? Log in"
