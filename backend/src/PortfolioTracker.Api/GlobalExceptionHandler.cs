@@ -15,6 +15,7 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
             BadHttpRequestException => (400, "Bad request"),
             DuplicateNameException or EmailAlreadyRegisteredException => (409, "Conflict"),
             InvalidCredentialsException or InvalidRefreshTokenException => (401, "Unauthorized"),
+            RegistrationClosedException => (403, "Forbidden"),
             _ => (500, "Server error")
         };
         if (status == 500) logger.LogError(ex, "Unhandled exception");

@@ -13,6 +13,7 @@ public static class AuthEndpoints
     public static void MapAuthEndpoints(this IEndpointRouteBuilder app)
     {
         var g = app.MapGroup("/api/auth");
+        g.MapGet("/registration", (RegistrationOptions o) => new RegistrationInfo(o.Open, o.InviteRequired));
         g.MapPost("/register", (RegisterRequest r, RegisterHandler h, CancellationToken ct) => h.Handle(r, ct));
         g.MapPost("/login", (LoginRequest r, LoginHandler h, CancellationToken ct) => h.Handle(r, ct));
         g.MapPost("/refresh", (RefreshRequest r, RefreshHandler h, CancellationToken ct) => h.Handle(r, ct));

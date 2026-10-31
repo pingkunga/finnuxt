@@ -5,11 +5,13 @@ using Microsoft.IdentityModel.Tokens;
 using PortfolioTracker.Api;
 using PortfolioTracker.Api.Endpoints;
 using PortfolioTracker.Application;
+using PortfolioTracker.Application.Features.Auth;
 using PortfolioTracker.Infrastructure;
 using PortfolioTracker.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
+builder.Services.AddSingleton(builder.Configuration.GetSection("Auth").Get<RegistrationOptions>() ?? new RegistrationOptions());
 builder.Services.AddApplication();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();

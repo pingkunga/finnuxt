@@ -1,3 +1,5 @@
+using System.Security.Cryptography;
+using System.Text;
 using Microsoft.EntityFrameworkCore;
 using PortfolioTracker.Application.Common.Exceptions;
 using PortfolioTracker.Application.Common.Interfaces;
@@ -5,10 +7,14 @@ using PortfolioTracker.Domain.Entities;
 
 namespace PortfolioTracker.Application.Features.Auth;
 
-public class RegisterHandler(IApplicationDbContext db, IPasswordHasher hasher, TokenIssuer tokens)
+public class RegisterHandler(IApplicationDbContext db, IPasswordHasher hasher, TokenIssuer tokens, RegistrationOptions options)
 {
     public async Task<AuthResponse> Handle(RegisterRequest r, CancellationToken ct)
     {
+        if (!options.Open) throw new RegistrationClosedException();
+        if (options.InviteRequired && !CodeMatches(r.InviteCode, options.InviteCode!))
+            throw new RegistrationClosedException(); // same error as "closed" so the code can't be probed
+
         var email = r.Email?.Trim().ToLowerInvariant() ?? "";
         if (!email.Contains('@')) throw new ValidationException("อีเมลไม่ถูกต้อง");
         if (string.IsNullOrEmpty(r.Password) || r.Password.Length < 8)
@@ -26,6 +32,12 @@ public class RegisterHandler(IApplicationDbContext db, IPasswordHasher hasher, T
         db.Users.Add(user);
         return await tokens.Issue(user, null, ct);
     }
+
+    // Hash both sides so the comparison is fixed-length and constant-time.
+    private static bool CodeMatches(string? given, string expected) =>
+        CryptographicOperations.FixedTimeEquals(
+            SHA256.HashData(Encoding.UTF8.GetBytes(given ?? "")),
+            SHA256.HashData(Encoding.UTF8.GetBytes(expected)));
 }
 
 public class LoginHandler(IApplicationDbContext db, IPasswordHasher hasher, TokenIssuer tokens)
