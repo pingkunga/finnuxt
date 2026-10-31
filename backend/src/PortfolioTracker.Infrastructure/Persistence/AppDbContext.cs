@@ -13,6 +13,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
     public DbSet<Transaction> Transactions => Set<Transaction>();
     public DbSet<Position> Positions => Set<Position>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<PriceHistory> PriceHistory => Set<PriceHistory>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -37,6 +38,16 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
             e.Property(x => x.Type).HasConversion<string>();
             e.HasIndex(x => new { x.UserId, x.Name }).IsUnique();
             e.HasOne<User>().WithMany().HasForeignKey(x => x.UserId).OnDelete(DeleteBehavior.Cascade);
+        });
+
+        // Shared market data: deliberately no user column and no query filter (see PriceHistory.cs).
+        b.Entity<PriceHistory>(e =>
+        {
+            e.ToTable("price_history");
+            e.HasKey(x => new { x.Symbol, x.PriceDate });
+            e.Property(x => x.Symbol).HasMaxLength(20);
+            e.Property(x => x.Close).HasPrecision(18, 6);
+            e.Property(x => x.AdjClose).HasPrecision(18, 6);
         });
 
         b.Entity<Asset>(e =>

@@ -18,6 +18,12 @@ public static class DependencyInjection
         s.AddDbContext<AppDbContext>(o => o
             .UseNpgsql(config.GetConnectionString("Default"))
             .UseSnakeCaseNamingConvention());
+        s.AddHttpClient<IPriceHistoryFetcher, YahooPriceFetcher>(c =>
+        {
+            c.BaseAddress = new Uri("https://query1.finance.yahoo.com/");
+            c.Timeout = TimeSpan.FromSeconds(30);
+            c.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) PortfolioTracker/1.0");
+        });
         s.AddScoped<IApplicationDbContext>(sp => sp.GetRequiredService<AppDbContext>());
         return s;
     }

@@ -190,6 +190,37 @@ namespace PortfolioTracker.Infrastructure.Persistence.Migrations
                     b.ToTable("positions", (string)null);
                 });
 
+            modelBuilder.Entity("PortfolioTracker.Domain.Entities.PriceHistory", b =>
+                {
+                    b.Property<string>("Symbol")
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)")
+                        .HasColumnName("symbol");
+
+                    b.Property<DateOnly>("PriceDate")
+                        .HasColumnType("date")
+                        .HasColumnName("price_date");
+
+                    b.Property<decimal?>("AdjClose")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("adj_close");
+
+                    b.Property<decimal>("Close")
+                        .HasPrecision(18, 6)
+                        .HasColumnType("numeric(18,6)")
+                        .HasColumnName("close");
+
+                    b.Property<DateTimeOffset>("FetchedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("fetched_at");
+
+                    b.HasKey("Symbol", "PriceDate")
+                        .HasName("pk_price_history");
+
+                    b.ToTable("price_history", (string)null);
+                });
+
             modelBuilder.Entity("PortfolioTracker.Domain.Entities.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")

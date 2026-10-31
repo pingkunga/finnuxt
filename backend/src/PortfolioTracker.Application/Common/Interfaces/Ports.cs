@@ -11,7 +11,15 @@ public interface IApplicationDbContext
     DbSet<Transaction> Transactions { get; }
     DbSet<Position> Positions { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
+    DbSet<PriceHistory> PriceHistory { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
+}
+
+public record PricePoint(DateOnly Date, decimal Close, decimal? AdjClose);
+
+public interface IPriceHistoryFetcher
+{
+    Task<IReadOnlyList<PricePoint>> FetchAsync(string symbol, DateOnly from, DateOnly to, CancellationToken ct);
 }
 
 public interface ICurrentUserService

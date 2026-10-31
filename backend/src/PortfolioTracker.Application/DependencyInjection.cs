@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using PortfolioTracker.Application.Features.MarketPrices;
 using PortfolioTracker.Application.Features.Assets;
 using PortfolioTracker.Application.Features.Auth;
 using PortfolioTracker.Application.Features.Dashboard;
@@ -14,6 +16,8 @@ public static class DependencyInjection
     // No mediator: each slice's handler is registered directly and injected into its endpoint.
     public static IServiceCollection AddApplication(this IServiceCollection s)
     {
+        s.TryAddSingleton(TimeProvider.System);
+        s.AddScoped<SyncPricesHandler>();
         s.AddScoped<TokenIssuer>();
         s.AddScoped<RegisterHandler>().AddScoped<LoginHandler>().AddScoped<RefreshHandler>().AddScoped<GetMeHandler>();
         s.AddScoped<ListPortfoliosHandler>().AddScoped<CreatePortfolioHandler>()

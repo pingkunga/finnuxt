@@ -13,8 +13,20 @@ public record AssetResponse(
     Guid Id, Guid PortfolioId, string Name, string? Ticker, string Category, string Unit,
     decimal? YieldRatePct, DateOnly? MaturityDate, string? Notes, bool IsActive);
 
-internal static class AssetMap
+internal static partial class AssetMap
 {
+    [System.Text.RegularExpressions.GeneratedRegex(@"^[A-Z0-9.^=\-]{1,20}$")]
+    private static partial System.Text.RegularExpressions.Regex TickerPattern();
+
+    // Yahoo symbol, e.g. PTT.BK or ^SET.BK. Empty = no ticker.
+    public static string? NormalizeTicker(string? raw)
+    {
+        var t = raw?.Trim().ToUpperInvariant();
+        if (string.IsNullOrEmpty(t)) return null;
+        if (!TickerPattern().IsMatch(t)) throw new ValidationException("สัญลักษณ์ Yahoo ไม่ถูกต้อง เช่น PTT.BK");
+        return t;
+    }
+
     public static AssetResponse ToResponse(Asset a) => new(a.Id, a.PortfolioId, a.Name, a.Ticker,
         a.Category.ToString(), a.Unit.ToString(), a.YieldRatePct, a.MaturityDate, a.Notes, a.IsActive);
 }
@@ -43,7 +55,7 @@ public class CreateAssetHandler(IApplicationDbContext db, ICurrentUserService cu
         var a = new Asset
         {
             Id = Guid.CreateVersion7(), PortfolioId = r.PortfolioId, UserId = current.UserId!.Value,
-            Name = name, Ticker = r.Ticker?.Trim(), Category = r.Category, Unit = r.Unit,
+            Name = name, Ticker = AssetMap.NormalizeTicker(r.Ticker), Category = r.Category, Unit = r.Unit,
             YieldRatePct = r.YieldRatePct, MaturityDate = r.MaturityDate, Notes = r.Notes,
             IsActive = r.IsActive, CreatedAt = DateTimeOffset.UtcNow
         };
@@ -64,7 +76,7 @@ public class UpdateAssetHandler(IApplicationDbContext db)
         if (await db.Assets.AnyAsync(x => x.PortfolioId == a.PortfolioId && x.Name == name && x.Id != id, ct))
             throw new DuplicateNameException($"มีสินทรัพย์ชื่อ '{name}' ในบัญชีนี้แล้ว");
         // PortfolioId is not editable: transactions carry a copy of it.
-        a.Name = name; a.Ticker = r.Ticker?.Trim(); a.Category = r.Category; a.Unit = r.Unit;
+        a.Name = name; a.Ticker = AssetMap.NormalizeTicker(r.Ticker); a.Category = r.Category; a.Unit = r.Unit;
         a.YieldRatePct = r.YieldRatePct; a.MaturityDate = r.MaturityDate; a.Notes = r.Notes; a.IsActive = r.IsActive;
         await db.SaveChangesAsync(ct);
         return AssetMap.ToResponse(a);

@@ -2,6 +2,7 @@ using PortfolioTracker.Application.Features.Assets;
 using PortfolioTracker.Application.Features.Auth;
 using PortfolioTracker.Application.Features.Dashboard;
 using PortfolioTracker.Application.Features.Import;
+using PortfolioTracker.Application.Features.MarketPrices;
 using PortfolioTracker.Application.Features.Portfolios;
 using PortfolioTracker.Application.Features.Transactions;
 using PortfolioTracker.Application.Features.UpdateEntry;
@@ -47,6 +48,15 @@ public static class AssetEndpoints
         g.MapDelete("/{id:guid}", async (Guid id, DeleteAssetHandler h, CancellationToken ct) =>
         { await h.Handle(id, ct); return Results.NoContent(); });
         g.MapGet("/{id:guid}/history", (Guid id, GetAssetHistoryHandler h, CancellationToken ct) => h.Handle(id, ct));
+    }
+}
+
+public static class PriceHistoryEndpoints
+{
+    public static void MapPriceHistoryEndpoints(this IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/price-history").RequireAuthorization();
+        g.MapPost("/sync", (SyncPricesRequest r, SyncPricesHandler h, CancellationToken ct) => h.Handle(r, ct));
     }
 }
 
