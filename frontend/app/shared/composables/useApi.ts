@@ -17,6 +17,7 @@ let refreshing: Promise<boolean> | null = null
 export function useApi() {
   const base = useRuntimeConfig().public.apiBase as string
   const session = useSession()
+  const { t } = useI18n()
 
   async function raw<T>(path: string, o: ApiOptions, token: string | null): Promise<T> {
     return await $fetch<T>(path, {
@@ -49,13 +50,13 @@ export function useApi() {
     try {
       return await raw<T>(path, o, session.accessToken.value)
     } catch (e: unknown) {
-      let err = toApiError(e)
+      let err = toApiError(e, t)
       if (err.status === 401 && session.refreshToken.value && !path.startsWith('/api/auth/')) {
         if (await refresh()) {
           try {
             return await raw<T>(path, o, session.accessToken.value)
           } catch (e2) {
-            err = toApiError(e2)
+            err = toApiError(e2, t)
           }
         }
         if (err.status === 401) {
@@ -75,9 +76,9 @@ export function useApi() {
   }
 }
 
-function toApiError(e: unknown): ApiError {
+function toApiError(e: unknown, t: (key: string) => string): ApiError {
   const x = e as { statusCode?: number, status?: number, data?: { detail?: string, title?: string }, message?: string }
   const status = x.statusCode ?? x.status ?? 0
-  const message = x.data?.detail ?? (status === 0 ? 'เชื่อมต่อเซิร์ฟเวอร์ไม่ได้' : (x.data?.title ?? x.message ?? 'เกิดข้อผิดพลาด'))
+  const message = x.data?.detail ?? (status === 0 ? t('common.errors.network') : (x.data?.title ?? x.message ?? t('common.errors.generic')))
   return new ApiError(status, message)
 }

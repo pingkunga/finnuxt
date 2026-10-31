@@ -1,15 +1,16 @@
 <script setup lang="ts">
 defineProps<{ hasPortfolios: boolean }>()
+const { t } = useI18n()
 </script>
 
 <template>
   <div class="mx-auto max-w-2xl space-y-4">
     <div class="text-center">
       <h1 class="text-2xl font-semibold">
-        ยินดีต้อนรับ 👋
+        {{ t('onboarding.welcome') }}
       </h1>
       <p class="mt-1 text-muted">
-        เริ่มใช้งานได้ใน 3 ขั้นตอน
+        {{ t('onboarding.subtitle') }}
       </p>
     </div>
 
@@ -24,14 +25,14 @@ defineProps<{ hasPortfolios: boolean }>()
           </UBadge>
           <div class="flex-1">
             <p class="font-medium">
-              เพิ่มบัญชีของคุณ
+              {{ t('onboarding.step1Title') }}
             </p>
             <p class="text-sm text-muted">
-              เช่น ธนาคาร โบรกเกอร์ กระเป๋าคริปโต — ตั้งค่าครั้งเดียว
+              {{ t('onboarding.step1Desc') }}
             </p>
           </div>
           <UButton to="/portfolios" size="sm" :variant="hasPortfolios ? 'soft' : 'solid'">
-            {{ hasPortfolios ? 'ดู/แก้ไข' : 'เพิ่มบัญชี' }}
+            {{ hasPortfolios ? t('onboarding.viewEdit') : t('onboarding.addAccount') }}
           </UButton>
         </li>
         <li class="flex gap-3">
@@ -40,18 +41,18 @@ defineProps<{ hasPortfolios: boolean }>()
           </UBadge>
           <div class="flex-1">
             <p class="font-medium">
-              ใส่ยอดเงิน
+              {{ t('onboarding.step2Title') }}
             </p>
             <p class="text-sm text-muted">
-              กรอกในตาราง หรือนำเข้าประวัติเก่าจากไฟล์ CSV (Excel → บันทึกเป็น CSV)
+              {{ t('onboarding.step2Desc') }}
             </p>
           </div>
           <div class="flex gap-1">
             <UButton to="/update" size="sm" variant="soft" :disabled="!hasPortfolios">
-              กรอกยอด
+              {{ t('onboarding.enterBalances') }}
             </UButton>
             <UButton to="/import" size="sm" variant="soft">
-              นำเข้า
+              {{ t('onboarding.import') }}
             </UButton>
           </div>
         </li>
@@ -61,10 +62,10 @@ defineProps<{ hasPortfolios: boolean }>()
           </UBadge>
           <div class="flex-1">
             <p class="font-medium">
-              ดูภาพรวม
+              {{ t('onboarding.step3Title') }}
             </p>
             <p class="text-sm text-muted">
-              Net Worth สัดส่วนสินทรัพย์ และแนวโน้มจะแสดงที่หน้านี้ทันที
+              {{ t('onboarding.step3Desc') }}
             </p>
           </div>
         </li>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // Pages are thin route shells: they pick which feature slice to show.
 // First run (no recorded balances yet) shows the 3-step onboarding instead of an empty dashboard.
+const { t } = useI18n()
 const api = useApi()
 const state = ref<'loading' | 'first-run' | 'dashboard'>('loading')
 const hasPortfolios = ref(false)
@@ -21,7 +22,7 @@ onMounted(async () => {
 
 <template>
   <div v-if="state === 'loading'" class="py-20 text-center text-muted">
-    กำลังโหลด…
+    {{ t('common.loading') }}
   </div>
   <FirstRunSteps v-else-if="state === 'first-run'" :has-portfolios="hasPortfolios" />
   <DashboardView v-else />

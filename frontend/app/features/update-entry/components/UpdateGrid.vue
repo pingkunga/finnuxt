@@ -2,6 +2,7 @@
 import type { GridRow, RowEdit } from '../composables/useUpdateEntry'
 
 const { loadGrid, save } = useUpdateEntry()
+const { t } = useI18n()
 const toast = useToast()
 
 const rows = ref<GridRow[]>([])
@@ -84,10 +85,10 @@ async function submit() {
     }))
     for (const r of res.results) {
       if (r.ok) edits[r.assetId] = emptyEdit()
-      else errors[r.assetId] = r.error ?? 'บันทึกไม่สำเร็จ'
+      else errors[r.assetId] = r.error ?? t('update.saveFailed')
     }
     toast.add({
-      title: res.failed ? `บันทึก ${res.saved} แถว, ไม่สำเร็จ ${res.failed} แถว` : `บันทึก ${res.saved} แถวแล้ว`,
+      title: res.failed ? t('update.savedPartial', { saved: res.saved, failed: res.failed }) : t('update.savedAll', { n: res.saved }),
       color: res.failed ? 'warning' : 'success'
     })
     await load()
@@ -99,7 +100,7 @@ async function submit() {
 }
 
 onBeforeRouteLeave(() => {
-  if (dirtyRows.value.length && !window.confirm('มีรายการที่ยังไม่ได้บันทึก ออกจากหน้านี้?')) return false
+  if (dirtyRows.value.length && !window.confirm(t('update.leaveConfirm'))) return false
 })
 
 const numCls = 'w-28 text-right'
@@ -110,24 +111,31 @@ const numCls = 'w-28 text-right'
     <div class="flex flex-wrap items-end gap-3">
       <div class="mr-auto">
         <h1 class="text-xl font-semibold">
-          อัปเดตยอด
+          {{ t('update.title') }}
         </h1>
         <p class="text-sm text-muted">
-          กรอกเฉพาะแถวที่เปลี่ยน — ช่องที่เว้นว่างจะใช้ค่าล่าสุดต่อให้
+          {{ t('update.subtitle') }}
         </p>
       </div>
-      <UFormField label="วันที่บันทึก">
+      <UFormField :label="t('update.date')">
         <UInput v-model="date" type="date" />
       </UFormField>
       <UButton icon="i-lucide-copy" color="neutral" variant="soft" :disabled="!rows.length" @click="copyLatest">
-        คัดลอกยอดล่าสุด
+        {{ t('update.copyLatest') }}
       </UButton>
-      <USwitch v-model="advanced" label="แสดงจำนวน/ราคา" />
+      <USwitch v-model="advanced" :label="t('update.showAdvanced')" />
     </div>
 
     <UCard v-if="!loading && !rows.length" class="text-center">
       <p class="py-6 text-muted">
-        ยังไม่มีสินทรัพย์ให้อัปเดต — <NuxtLink to="/portfolios" class="text-primary underline">เพิ่มบัญชี</NuxtLink> หรือ <NuxtLink to="/import" class="text-primary underline">นำเข้าจากไฟล์</NuxtLink>
+        <i18n-t keypath="update.empty" tag="span">
+          <template #add>
+            <NuxtLink to="/portfolios" class="text-primary underline">{{ t('update.emptyAdd') }}</NuxtLink>
+          </template>
+          <template #import>
+            <NuxtLink to="/import" class="text-primary underline">{{ t('update.emptyImport') }}</NuxtLink>
+          </template>
+        </i18n-t>
       </p>
     </UCard>
 
@@ -137,33 +145,33 @@ const numCls = 'w-28 text-right'
           <thead class="border-b border-default text-left text-xs text-muted">
             <tr>
               <th class="px-3 py-2">
-                สินทรัพย์
+                {{ t('update.colAsset') }}
               </th>
               <th class="px-3 py-2">
-                ล่าสุด
+                {{ t('update.colLast') }}
               </th>
               <th class="px-3 py-2 text-right">
-                ยอดล่าสุด
+                {{ t('update.colLastValue') }}
               </th>
               <template v-if="advanced">
                 <th class="px-3 py-2 text-right">
-                  จำนวน
+                  {{ t('update.colQty') }}
                 </th>
                 <th class="px-3 py-2 text-right">
-                  ราคา
+                  {{ t('update.colPrice') }}
                 </th>
                 <th class="px-3 py-2 text-right">
-                  ต้นทุนเฉลี่ย
+                  {{ t('update.colAvgCost') }}
                 </th>
               </template>
               <th class="px-3 py-2 text-right">
-                ยอดใหม่
+                {{ t('update.colNewValue') }}
               </th>
               <th class="px-3 py-2 text-right">
-                เปลี่ยน
+                {{ t('update.colChange') }}
               </th>
               <th class="px-3 py-2">
-                หมายเหตุ
+                {{ t('update.colNote') }}
               </th>
               <th class="w-8" />
             </tr>
@@ -181,7 +189,7 @@ const numCls = 'w-28 text-right'
                     {{ r.assetName }}
                   </div>
                   <div class="text-xs text-muted">
-                    {{ CATEGORY_LABELS[r.category] ?? r.category }}
+                    {{ categoryLabel(r.category) }}
                   </div>
                   <div v-if="errors[r.assetId]" class="text-xs text-error">
                     {{ errors[r.assetId] }}
@@ -235,7 +243,7 @@ const numCls = 'w-28 text-right'
                   <UInput
                     v-model="edit(r.assetId).marketValue"
                     inputmode="decimal"
-                    :placeholder="advanced ? formatNumber(previewValue(r, undefined)) : 'ไม่เปลี่ยน'"
+                    :placeholder="advanced ? formatNumber(previewValue(r, undefined)) : t('update.unchanged')"
                     :class="numCls"
                     :data-cell="`mv-${flat.indexOf(r)}`"
                     @keydown.enter.prevent="focusNext('mv', flat.indexOf(r))"
@@ -260,7 +268,7 @@ const numCls = 'w-28 text-right'
                     size="xs"
                     color="neutral"
                     variant="ghost"
-                    aria-label="ดูประวัติ"
+                    :aria-label="t('update.viewHistory')"
                   />
                 </td>
               </tr>
@@ -273,12 +281,16 @@ const numCls = 'w-28 text-right'
     <!-- Sticky save bar -->
     <div v-if="dirtyRows.length" class="fixed inset-x-0 bottom-14 z-10 px-4 sm:bottom-4">
       <div class="mx-auto flex max-w-6xl items-center gap-3 rounded-lg border border-default bg-default p-3 shadow-lg">
-        <span class="mr-auto text-sm">ยังไม่ได้บันทึก <strong>{{ dirtyRows.length }}</strong> แถว</span>
+        <i18n-t keypath="update.unsaved" tag="span" class="mr-auto text-sm">
+          <template #n>
+            <strong>{{ dirtyRows.length }}</strong>
+          </template>
+        </i18n-t>
         <UButton color="neutral" variant="ghost" @click="clearAll">
-          ล้าง
+          {{ t('update.clear') }}
         </UButton>
         <UButton :loading="saving" icon="i-lucide-save" @click="submit">
-          บันทึกทั้งหมด
+          {{ t('update.saveAll') }}
         </UButton>
       </div>
     </div>

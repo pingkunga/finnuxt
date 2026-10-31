@@ -9,6 +9,7 @@ import type { HistoryPoint } from '../composables/useDashboard'
 use([CanvasRenderer, LineChart, GridComponent, TooltipComponent])
 
 const props = defineProps<{ points: HistoryPoint[] }>()
+const { locale } = useI18n()
 const dark = computed(() => useColorMode().value === 'dark')
 
 const option = computed(() => ({
@@ -25,7 +26,7 @@ const option = computed(() => ({
   yAxis: {
     type: 'value',
     scale: true,
-    axisLabel: { color: dark.value ? '#94a3b8' : '#64748b', formatter: (v: number) => `${(v / 1000).toLocaleString('th-TH')}k` },
+    axisLabel: { color: dark.value ? '#94a3b8' : '#64748b', formatter: (v: number) => `${(v / 1000).toLocaleString(locale.value === 'en' ? 'en-GB' : 'th-TH')}k` },
     splitLine: { lineStyle: { color: dark.value ? '#334155' : '#e2e8f0' } }
   },
   series: [{

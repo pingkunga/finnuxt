@@ -2,6 +2,7 @@
 import type { GridRow, HistoryEntry } from '../composables/useUpdateEntry'
 
 const { loadGrid, loadHistory, deleteEntry } = useUpdateEntry()
+const { t } = useI18n()
 const route = useRoute()
 const toast = useToast()
 
@@ -36,8 +37,8 @@ async function confirmDelete() {
   try {
     const res = await deleteEntry(pending.value.transactionId)
     toast.add({
-      title: 'ลบรายการแล้ว',
-      description: res.laterEntries ? `มี ${res.laterEntries} รายการหลังจากนี้ที่อาจได้รับผล — ตรวจสอบยอดรายการถัดไปอีกครั้ง` : undefined,
+      title: t('history.deleted'),
+      description: res.laterEntries ? t('history.laterEntries', { n: res.laterEntries }) : undefined,
       color: res.laterEntries ? 'warning' : 'success'
     })
     pending.value = null
@@ -53,23 +54,23 @@ async function confirmDelete() {
     <div class="flex flex-wrap items-end gap-3">
       <div class="mr-auto">
         <h1 class="text-xl font-semibold">
-          ประวัติการอัปเดต
+          {{ t('history.title') }}
         </h1>
         <p class="text-sm text-muted">
-          ดูและลบรายการที่จดผิด
+          {{ t('history.subtitle') }}
         </p>
       </div>
-      <UFormField label="สินทรัพย์">
-        <USelect v-model="assetId" :items="items" class="w-72" placeholder="เลือกสินทรัพย์" />
+      <UFormField :label="t('history.asset')">
+        <USelect v-model="assetId" :items="items" class="w-72" :placeholder="t('history.pickAsset')" />
       </UFormField>
       <UButton to="/update" icon="i-lucide-arrow-left" color="neutral" variant="soft">
-        กลับไปอัปเดตยอด
+        {{ t('history.back') }}
       </UButton>
     </div>
 
     <UCard v-if="!loading && !entries.length" class="text-center">
       <p class="py-6 text-muted">
-        ยังไม่มีประวัติของสินทรัพย์นี้
+        {{ t('history.empty') }}
       </p>
     </UCard>
 
@@ -79,16 +80,16 @@ async function confirmDelete() {
           <thead class="border-b border-default text-left text-xs text-muted">
             <tr>
               <th class="px-3 py-2">
-                วันที่
+                {{ t('history.date') }}
               </th>
               <th class="px-3 py-2 text-right">
-                ยอด
+                {{ t('history.amount') }}
               </th>
               <th class="px-3 py-2 text-right">
-                เปลี่ยนจากครั้งก่อน
+                {{ t('history.change') }}
               </th>
               <th class="px-3 py-2">
-                หมายเหตุ
+                {{ t('history.note') }}
               </th>
               <th class="w-10" />
             </tr>
@@ -108,7 +109,7 @@ async function confirmDelete() {
                 {{ e.note ?? '' }}
               </td>
               <td class="px-1">
-                <UButton icon="i-lucide-trash-2" size="xs" color="error" variant="ghost" aria-label="ลบ" @click="pending = e" />
+                <UButton icon="i-lucide-trash-2" size="xs" color="error" variant="ghost" :aria-label="t('common.delete')" @click="pending = e" />
               </td>
             </tr>
           </tbody>
@@ -116,19 +117,28 @@ async function confirmDelete() {
       </div>
     </UCard>
 
-    <UModal :open="!!pending" title="ลบรายการนี้?" @update:open="(v: boolean) => { if (!v) pending = null }">
+    <UModal :open="!!pending" :title="t('history.confirmTitle')" @update:open="(v: boolean) => { if (!v) pending = null }">
       <template #body>
-        <p>ลบรายการวันที่ <strong>{{ formatDate(pending?.date) }}</strong> ({{ formatBaht(pending?.marketValue ?? pending?.amount) }})</p>
+        <p>
+          <i18n-t keypath="history.confirmBody" tag="span">
+            <template #date>
+              <strong>{{ formatDate(pending?.date) }}</strong>
+            </template>
+            <template #amount>
+              {{ formatBaht(pending?.marketValue ?? pending?.amount) }}
+            </template>
+          </i18n-t>
+        </p>
         <p class="mt-2 text-sm text-muted">
-          ยอดของรายการหลังจากนี้ไม่ถูกคำนวณใหม่อัตโนมัติ — ระบบจะแจ้งจำนวนรายการที่อาจได้รับผลหลังลบ
+          {{ t('history.confirmHint') }}
         </p>
       </template>
       <template #footer>
         <UButton color="neutral" variant="ghost" @click="pending = null">
-          ยกเลิก
+          {{ t('common.cancel') }}
         </UButton>
         <UButton color="error" @click="confirmDelete">
-          ลบ
+          {{ t('common.delete') }}
         </UButton>
       </template>
     </UModal>

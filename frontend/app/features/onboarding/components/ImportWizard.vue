@@ -10,6 +10,7 @@ interface Preview {
   errors: { line: number, message: string }[]
 }
 
+const { t } = useI18n()
 const api = useApi()
 const toast = useToast()
 
@@ -63,7 +64,7 @@ async function commit() {
   error.value = ''
   try {
     done.value = await api.post('/api/import/commit', { csv: csv.value })
-    toast.add({ title: 'นำเข้าสำเร็จ', color: 'success' })
+    toast.add({ title: t('import.success'), color: 'success' })
   } catch (e) {
     error.value = (e as Error).message
   } finally {
@@ -76,10 +77,10 @@ async function commit() {
   <div class="mx-auto max-w-2xl space-y-4">
     <div>
       <h1 class="text-xl font-semibold">
-        นำเข้าข้อมูลจากไฟล์
+        {{ t('import.title') }}
       </h1>
       <p class="text-sm text-muted">
-        เอาประวัติยอดเงินจาก Excel มาใส่ทีเดียว จะได้เห็นกราฟย้อนหลังตั้งแต่วันแรก
+        {{ t('import.subtitle') }}
       </p>
     </div>
 
@@ -87,10 +88,10 @@ async function commit() {
       <div class="space-y-3 text-center">
         <UIcon name="i-lucide-circle-check" class="size-10 text-success" />
         <p class="font-medium">
-          นำเข้า {{ done.positions }} รายการ — สร้างบัญชีใหม่ {{ done.portfoliosCreated }}, สินทรัพย์ใหม่ {{ done.assetsCreated }}
+          {{ t('import.done', { positions: done.positions, portfolios: done.portfoliosCreated, assets: done.assetsCreated }) }}
         </p>
         <UButton to="/">
-          ดูภาพรวม
+          {{ t('import.viewDashboard') }}
         </UButton>
       </div>
     </UCard>
@@ -99,25 +100,25 @@ async function commit() {
       <UCard>
         <template #header>
           <h2 class="font-medium">
-            1. เตรียมไฟล์ CSV
+            {{ t('import.step1') }}
           </h2>
         </template>
         <p class="text-sm">
-          1 แถว = 1 สินทรัพย์ ในแต่ละวัน คอลัมน์: <code>date, account, asset, value</code>
-          (ไม่บังคับ: <code>category, quantity, price, average_cost</code>)
+          {{ t('import.format') }} <code>date, account, asset, value</code>
+          ({{ t('import.optional') }} <code>category, quantity, price, average_cost</code>)
         </p>
         <p class="mt-1 text-sm text-muted">
-          วันที่ใช้รูปแบบ yyyy-MM-dd · ถ้ามีไฟล์ Excel ให้ Save As → CSV UTF-8 · นำเข้าซ้ำได้ ระบบจะทับค่าวันเดิม ไม่ซ้ำซ้อน
+          {{ t('import.formatHint') }}
         </p>
         <UButton class="mt-3" size="sm" variant="soft" icon="i-lucide-download" @click="downloadSample">
-          ดาวน์โหลดไฟล์ตัวอย่าง
+          {{ t('import.sample') }}
         </UButton>
       </UCard>
 
       <UCard>
         <template #header>
           <h2 class="font-medium">
-            2. เลือกไฟล์
+            {{ t('import.step2') }}
           </h2>
         </template>
         <input type="file" accept=".csv,text/csv" class="block w-full text-sm" @change="onFile">
@@ -130,21 +131,21 @@ async function commit() {
       <UCard v-if="preview">
         <template #header>
           <h2 class="font-medium">
-            3. ตรวจสอบก่อนนำเข้า
+            {{ t('import.step3') }}
           </h2>
         </template>
         <dl class="grid grid-cols-2 gap-2 text-sm">
           <dt class="text-muted">
-            จำนวนแถว
+            {{ t('import.rows') }}
           </dt><dd>{{ preview.rows }}</dd>
           <dt class="text-muted">
-            ช่วงวันที่
+            {{ t('import.dateRange') }}
           </dt><dd>{{ formatDate(preview.from) }} – {{ formatDate(preview.to) }}</dd>
           <dt class="text-muted">
-            บัญชีใหม่ / สินทรัพย์ใหม่
+            {{ t('import.newAccountsAssets') }}
           </dt><dd>{{ preview.newPortfolios }} / {{ preview.newAssets }}</dd>
           <dt class="text-muted">
-            รายการใหม่ / ทับของเดิม
+            {{ t('import.newOverwritten') }}
           </dt><dd>{{ preview.newPositions }} / {{ preview.overwrittenPositions }}</dd>
         </dl>
 
@@ -153,20 +154,20 @@ async function commit() {
           class="mt-3"
           color="error"
           variant="subtle"
-          :title="`พบ ${preview.errors.length} แถวที่ผิดพลาด — แก้ไขไฟล์แล้วเลือกใหม่`"
-          :description="preview.errors.slice(0, 5).map(x => `บรรทัด ${x.line}: ${x.message}`).join(' · ')"
+          :title="t('import.errorsFound', { n: preview.errors.length })"
+          :description="preview.errors.slice(0, 5).map(x => t('import.errorLine', { line: x.line, message: x.message })).join(' · ')"
         />
         <UAlert
           v-else-if="preview.overwrittenPositions"
           class="mt-3"
           color="warning"
           variant="subtle"
-          :title="`${preview.overwrittenPositions} รายการมีอยู่แล้ว จะถูกทับด้วยค่าจากไฟล์`"
+          :title="t('import.overwriteWarning', { n: preview.overwrittenPositions })"
         />
 
         <template #footer>
           <UButton :loading="busy" :disabled="!!preview.errors.length || !preview.rows" icon="i-lucide-upload" @click="commit">
-            นำเข้า {{ preview.rows }} แถว
+            {{ t('import.commit', { n: preview.rows }) }}
           </UButton>
         </template>
       </UCard>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+const { t } = useI18n()
 const { login, register } = useAuth()
 const mode = ref<'login' | 'register'>('login')
 const form = reactive({ email: '', password: '', displayName: '' })
@@ -23,21 +24,21 @@ async function submit() {
   <UCard class="w-full max-w-sm">
     <template #header>
       <h1 class="text-lg font-semibold">
-        {{ mode === 'login' ? 'เข้าสู่ระบบ' : 'สมัครใช้งาน' }}
+        {{ mode === 'login' ? t('auth.login') : t('auth.register') }}
       </h1>
       <p class="text-sm text-muted">
-        จดยอดเงินรายเดือนในตารางเดียว แล้วดู Net Worth
+        {{ t('app.tagline') }}
       </p>
     </template>
 
     <form class="space-y-4" @submit.prevent="submit">
-      <UFormField v-if="mode === 'register'" label="ชื่อที่แสดง">
+      <UFormField v-if="mode === 'register'" :label="t('auth.displayName')">
         <UInput v-model="form.displayName" class="w-full" autocomplete="name" />
       </UFormField>
-      <UFormField label="อีเมล">
+      <UFormField :label="t('auth.email')">
         <UInput v-model="form.email" type="email" required class="w-full" autocomplete="email" />
       </UFormField>
-      <UFormField label="รหัสผ่าน" :help="mode === 'register' ? 'อย่างน้อย 8 ตัวอักษร' : undefined">
+      <UFormField :label="t('auth.password')" :help="mode === 'register' ? t('auth.passwordHelp') : undefined">
         <UInput
           v-model="form.password"
           type="password"
@@ -48,13 +49,13 @@ async function submit() {
       </UFormField>
       <UAlert v-if="error" color="error" variant="subtle" :title="error" />
       <UButton type="submit" block :loading="busy">
-        {{ mode === 'login' ? 'เข้าสู่ระบบ' : 'สมัครและเริ่มใช้งาน' }}
+        {{ mode === 'login' ? t('auth.login') : t('auth.registerSubmit') }}
       </UButton>
     </form>
 
     <template #footer>
       <button type="button" class="text-sm text-primary" @click="mode = mode === 'login' ? 'register' : 'login'">
-        {{ mode === 'login' ? 'ยังไม่มีบัญชี? สมัครใช้งาน' : 'มีบัญชีแล้ว? เข้าสู่ระบบ' }}
+        {{ mode === 'login' ? t('auth.toRegister') : t('auth.toLogin') }}
       </button>
     </template>
   </UCard>

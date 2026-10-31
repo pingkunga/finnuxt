@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Summary, AllocationSlice, HistoryPoint, Mover } from '../composables/useDashboard'
 
+const { t } = useI18n()
 const { load } = useDashboard()
 const summary = ref<Summary | null>(null)
 const allocation = ref<AllocationSlice[]>([])
@@ -24,18 +25,18 @@ onMounted(async () => {
     <div v-if="summary" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
       <UCard>
         <p class="text-sm text-muted">
-          Net Worth (มูลค่าสุทธิ)
+          {{ t('dashboard.netWorth') }}
         </p>
         <p class="mt-1 text-2xl font-semibold tabular-nums">
           {{ formatBaht(summary.netWorth) }}
         </p>
         <p class="mt-1 text-xs text-muted">
-          ณ {{ formatDate(summary.asOf) }}
+          {{ t('dashboard.asOf') }} {{ formatDate(summary.asOf) }}
         </p>
       </UCard>
       <UCard>
         <p class="text-sm text-muted">
-          เปลี่ยนจากเดือนก่อน
+          {{ t('dashboard.changeFromPrev') }}
         </p>
         <p class="mt-1 text-2xl font-semibold tabular-nums" :class="gainColor(summary.changeAmount)">
           {{ formatSigned(summary.changeAmount) }}
@@ -46,24 +47,24 @@ onMounted(async () => {
       </UCard>
       <UCard>
         <p class="text-sm text-muted">
-          กำไร/ขาดทุนสะสม
+          {{ t('dashboard.cumulativeGain') }}
         </p>
         <p class="mt-1 text-2xl font-semibold tabular-nums" :class="gainColor(summary.unrealizedGain)">
           {{ formatSigned(summary.unrealizedGain) }}
         </p>
         <p class="mt-1 text-xs text-muted">
-          เฉพาะสินทรัพย์ที่ใส่ต้นทุนไว้
+          {{ t('dashboard.gainNote') }}
         </p>
       </UCard>
       <UCard>
         <p class="text-sm text-muted">
-          รายได้คาดการณ์ต่อปี
+          {{ t('dashboard.projectedIncome') }}
         </p>
         <p class="mt-1 text-2xl font-semibold tabular-nums">
           {{ formatBaht(summary.projectedAnnualIncome) }}
         </p>
         <p class="mt-1 text-xs text-muted">
-          จาก % ผลตอบแทนที่ตั้งไว้
+          {{ t('dashboard.projectedIncomeNote') }}
         </p>
       </UCard>
     </div>
@@ -73,11 +74,11 @@ onMounted(async () => {
       color="warning"
       variant="subtle"
       icon="i-lucide-clock"
-      :title="`${summary.staleAssets} สินทรัพย์ยังไม่ได้อัปเดตเกิน 45 วัน`"
+      :title="t('dashboard.stale', { n: summary.staleAssets })"
     >
       <template #actions>
         <UButton to="/update" size="xs" color="warning" variant="soft">
-          ไปอัปเดตยอด
+          {{ t('dashboard.goUpdate') }}
         </UButton>
       </template>
     </UAlert>
@@ -86,23 +87,23 @@ onMounted(async () => {
       <UCard class="lg:col-span-2">
         <template #header>
           <h2 class="font-medium">
-            แนวโน้ม Net Worth
+            {{ t('dashboard.trend') }}
           </h2>
         </template>
         <NetWorthChart v-if="history.length" :points="history" />
         <p v-else class="py-10 text-center text-sm text-muted">
-          ยังไม่มีข้อมูลพอจะวาดกราฟ
+          {{ t('dashboard.noChartData') }}
         </p>
       </UCard>
       <UCard>
         <template #header>
           <h2 class="font-medium">
-            สัดส่วนสินทรัพย์
+            {{ t('dashboard.allocation') }}
           </h2>
         </template>
         <AllocationPie v-if="allocation.length" :slices="allocation" />
         <p v-else class="py-10 text-center text-sm text-muted">
-          ยังไม่มีข้อมูล
+          {{ t('dashboard.noData') }}
         </p>
       </UCard>
     </div>
@@ -110,7 +111,7 @@ onMounted(async () => {
     <UCard v-if="movers.length">
       <template #header>
         <h2 class="font-medium">
-          ที่ขยับมากสุด (จากครั้งก่อน)
+          {{ t('dashboard.movers') }}
         </h2>
       </template>
       <ul class="divide-y divide-default">

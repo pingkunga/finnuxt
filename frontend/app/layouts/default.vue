@@ -1,14 +1,24 @@
 <script setup lang="ts">
 const route = useRoute()
+const { t, locale, locales, setLocale } = useI18n()
 const { user } = useSession()
 const { logout } = useAuth()
 
 const links = computed(() => [
-  { label: 'ภาพรวม', icon: 'i-lucide-layout-dashboard', to: '/' },
-  { label: 'อัปเดตยอด', icon: 'i-lucide-table', to: '/update' },
-  { label: 'บัญชี', icon: 'i-lucide-landmark', to: '/portfolios' },
-  { label: 'นำเข้าข้อมูล', icon: 'i-lucide-upload', to: '/import' }
+  { label: t('nav.dashboard'), icon: 'i-lucide-layout-dashboard', to: '/' },
+  { label: t('nav.update'), icon: 'i-lucide-table', to: '/update' },
+  { label: t('nav.accounts'), icon: 'i-lucide-landmark', to: '/portfolios' },
+  { label: t('nav.import'), icon: 'i-lucide-upload', to: '/import' }
 ].map(l => ({ ...l, active: l.to === '/' ? route.path === '/' : route.path.startsWith(l.to) })))
+
+const langItems = computed(() =>
+  locales.value.map(l => ({
+    label: l.name ?? l.code,
+    type: 'checkbox' as const,
+    checked: l.code === locale.value,
+    onUpdateChecked: () => setLocale(l.code)
+  }))
+)
 </script>
 
 <template>
@@ -21,8 +31,11 @@ const links = computed(() => [
         <UNavigationMenu :items="links" class="hidden flex-1 sm:flex" />
         <div class="ml-auto flex items-center gap-2">
           <span class="hidden text-sm text-muted md:inline">{{ user?.displayName }}</span>
+          <UDropdownMenu :items="langItems">
+            <UButton icon="i-lucide-languages" color="neutral" variant="ghost" :label="locale.toUpperCase()" :aria-label="t('nav.language')" />
+          </UDropdownMenu>
           <UColorModeButton />
-          <UButton icon="i-lucide-log-out" color="neutral" variant="ghost" aria-label="ออกจากระบบ" @click="logout" />
+          <UButton icon="i-lucide-log-out" color="neutral" variant="ghost" :aria-label="t('nav.logout')" @click="logout" />
         </div>
       </div>
     </header>

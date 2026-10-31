@@ -1,16 +1,19 @@
-const baht = new Intl.NumberFormat('th-TH', { maximumFractionDigits: 0 })
-const num = new Intl.NumberFormat('th-TH', { maximumFractionDigits: 4 })
+// Active UI locale. Read inside render/formatter calls so templates re-render on switch.
+// th -> Buddhist-era years (th-TH default calendar); en -> Gregorian.
+const localeTag = () => useNuxtApp().$i18n.locale.value === 'en' ? 'en-GB' : 'th-TH'
+const baht = () => new Intl.NumberFormat(localeTag(), { maximumFractionDigits: 0 })
+const num = () => new Intl.NumberFormat(localeTag(), { maximumFractionDigits: 4 })
 
-export const formatBaht = (v: number | null | undefined) => v == null ? '–' : `฿${baht.format(v)}`
-export const formatNumber = (v: number | null | undefined) => v == null ? '–' : num.format(v)
+export const formatBaht = (v: number | null | undefined) => v == null ? '–' : `฿${baht().format(v)}`
+export const formatNumber = (v: number | null | undefined) => v == null ? '–' : num().format(v)
 
 export function formatSigned(v: number | null | undefined, suffix = '') {
   if (v == null) return '–'
-  return `${v > 0 ? '+' : ''}${baht.format(v)}${suffix}`
+  return `${v > 0 ? '+' : ''}${baht().format(v)}${suffix}`
 }
 
 export const formatDate = (iso: string | null | undefined) =>
-  iso ? new Date(`${iso}T00:00:00`).toLocaleDateString('th-TH', { day: 'numeric', month: 'short', year: '2-digit' }) : '–'
+  iso ? new Date(`${iso}T00:00:00`).toLocaleDateString(localeTag(), { day: 'numeric', month: 'short', year: '2-digit' }) : '–'
 
 export const todayIso = () => {
   const d = new Date()
@@ -18,24 +21,27 @@ export const todayIso = () => {
 }
 
 export function relativeDays(days: number | null | undefined) {
-  if (days == null) return 'ยังไม่เคยจด'
-  if (days <= 0) return 'วันนี้'
-  if (days < 31) return `${days} วันก่อน`
-  return `${Math.round(days / 30)} เดือนก่อน`
+  const { t } = useNuxtApp().$i18n
+  if (days == null) return t('format.never')
+  if (days <= 0) return t('format.today')
+  if (days < 31) return t('format.daysAgo', { n: days })
+  return t('format.monthsAgo', { n: Math.round(days / 30) })
 }
 
 export const gainColor = (v: number | null | undefined) =>
   v == null || v === 0 ? 'text-muted' : v > 0 ? 'text-success' : 'text-error'
 
 // Plain-language labels (PRD §1.1): no finance jargon in the main flow.
-export const CATEGORY_LABELS: Record<string, string> = {
-  StockPort: 'พอร์ตหุ้น', MutualFund: 'กองทุนรวม', RMF: 'RMF', LTF_SSF: 'LTF/SSF',
-  FixedIncome: 'ตราสารหนี้', Deposit: 'เงินฝาก', Crypto: 'คริปโต', GoldSaving: 'ออมทอง',
-  Lottery: 'สลาก', CashOnHand: 'เงินสด', P2PLending: 'P2P', PortCash: 'เงินสดในพอร์ต'
+// Backend enum keys -> i18n keys `category.*` / `portfolioType.*`; unknown keys fall back to the raw value.
+const CATEGORY_KEYS = ['StockPort', 'MutualFund', 'RMF', 'LTF_SSF', 'FixedIncome', 'Deposit', 'Crypto', 'GoldSaving', 'Lottery', 'CashOnHand', 'P2PLending', 'PortCash']
+const PORTFOLIO_TYPE_KEYS = ['Broker', 'Bank', 'AssetMgmt', 'CryptoExchange', 'P2P', 'GoldShop', 'Other']
+
+const label = (prefix: string, key: string) => {
+  const { t, te } = useNuxtApp().$i18n
+  return te(`${prefix}.${key}`) ? t(`${prefix}.${key}`) : key
 }
-export const PORTFOLIO_TYPE_LABELS: Record<string, string> = {
-  Broker: 'โบรกเกอร์', Bank: 'ธนาคาร', AssetMgmt: 'บลจ.', CryptoExchange: 'Exchange คริปโต',
-  P2P: 'P2P', GoldShop: 'ร้านทอง', Other: 'อื่นๆ'
-}
-export const categoryItems = Object.entries(CATEGORY_LABELS).map(([value, label]) => ({ value, label }))
-export const portfolioTypeItems = Object.entries(PORTFOLIO_TYPE_LABELS).map(([value, label]) => ({ value, label }))
+export const categoryLabel = (key: string) => label('category', key)
+export const portfolioTypeLabel = (key: string) => label('portfolioType', key)
+// Call inside a computed / render so the list follows the locale.
+export const categoryItems = () => CATEGORY_KEYS.map(value => ({ value, label: categoryLabel(value) }))
+export const portfolioTypeItems = () => PORTFOLIO_TYPE_KEYS.map(value => ({ value, label: portfolioTypeLabel(value) }))

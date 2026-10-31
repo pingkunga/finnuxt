@@ -21,7 +21,7 @@ const option = computed(() => ({
     center: ['50%', '45%'],
     label: { show: false },
     itemStyle: { borderColor: dark.value ? '#0f172a' : '#fff', borderWidth: 2 },
-    data: props.slices.map(s => ({ name: CATEGORY_LABELS[s.category] ?? s.category, value: s.value }))
+    data: props.slices.map(s => ({ name: categoryLabel(s.category), value: s.value }))
   }]
 }))
 </script>

@@ -1,7 +1,18 @@
 // SPA mode — the app is entirely behind login, so SSR adds nothing.
 export default defineNuxtConfig({
-  modules: ['@nuxt/ui'],
+  modules: ['@nuxt/ui', '@nuxtjs/i18n'],
   ssr: false,
+
+  // UI strings live in i18n/locales/*.json; no URL prefix (SPA behind login).
+  i18n: {
+    strategy: 'no_prefix',
+    defaultLocale: 'th',
+    locales: [
+      { code: 'th', name: 'ไทย', language: 'th-TH', file: 'th.json' },
+      { code: 'en', name: 'English', language: 'en-US', file: 'en.json' }
+    ],
+    detectBrowserLanguage: { useCookie: true, cookieKey: 'i18n_locale', fallbackLocale: 'th' }
+  },
   devtools: { enabled: false },
   css: ['~/assets/css/main.css'],
 

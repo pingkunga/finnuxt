@@ -6,6 +6,7 @@ const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [] }>()
 
 const { saveAsset } = usePortfolios()
+const { t } = useI18n()
 const toast = useToast()
 
 const blank = () => ({ name: '', ticker: '', category: 'Deposit', unit: 'THB', yieldRatePct: undefined as number | undefined, isActive: true })
@@ -14,12 +15,12 @@ const busy = ref(false)
 const error = ref('')
 const editing = computed(() => !!props.asset)
 
-const unitItems = [
-  { value: 'THB', label: 'บาท (กรอกมูลค่าตรงๆ)' },
-  { value: 'Share', label: 'หุ้น/หน่วย' },
-  { value: 'Gram', label: 'กรัม (ทอง)' },
-  { value: 'Coin', label: 'เหรียญ' }
-]
+const unitItems = computed(() => [
+  { value: 'THB', label: t('assetModal.unitThb') },
+  { value: 'Share', label: t('assetModal.unitShare') },
+  { value: 'Gram', label: t('assetModal.unitGram') },
+  { value: 'Coin', label: t('assetModal.unitCoin') }
+])
 
 watch(open, (v) => {
   if (!v) return
@@ -43,7 +44,7 @@ async function submit() {
       yieldRatePct: form.yieldRatePct ?? null,
       isActive: form.isActive
     })
-    toast.add({ title: 'บันทึกแล้ว', color: 'success' })
+    toast.add({ title: t('common.saved'), color: 'success' })
     open.value = false
     emit('saved')
   } catch (e) {
@@ -55,31 +56,31 @@ async function submit() {
 </script>
 
 <template>
-  <UModal v-model:open="open" :title="editing ? 'แก้ไขสินทรัพย์' : 'เพิ่มสินทรัพย์'">
+  <UModal v-model:open="open" :title="editing ? t('assetModal.edit') : t('assetModal.add')">
     <template #body>
       <form id="asset-form" class="space-y-4" @submit.prevent="submit">
-        <UFormField label="ชื่อสินทรัพย์" required>
+        <UFormField :label="t('assetModal.name')" required>
           <UInput v-model="form.name" class="w-full" autofocus />
         </UFormField>
-        <UFormField label="ประเภท">
-          <USelect v-model="form.category" :items="categoryItems" class="w-full" />
+        <UFormField :label="t('assetModal.category')">
+          <USelect v-model="form.category" :items="categoryItems()" class="w-full" />
         </UFormField>
-        <UFormField label="วิธีนับ" hint="เงินฝาก/เงินสด เลือก 'บาท'">
+        <UFormField :label="t('assetModal.unit')" :hint="t('assetModal.unitHint')">
           <USelect v-model="form.unit" :items="unitItems" class="w-full" />
         </UFormField>
-        <UFormField label="ผลตอบแทนที่คาด (% ต่อปี)" hint="ไม่บังคับ ใช้ประมาณรายได้ต่อปี">
+        <UFormField :label="t('assetModal.yield')" :hint="t('assetModal.yieldHint')">
           <UInput v-model.number="form.yieldRatePct" type="number" step="0.01" class="w-full" />
         </UFormField>
-        <UCheckbox v-if="editing" v-model="form.isActive" label="ใช้งานอยู่ (ปิดไว้ = เก็บเข้ากรุ ไม่นับใน Net Worth)" />
+        <UCheckbox v-if="editing" v-model="form.isActive" :label="t('assetModal.active')" />
         <UAlert v-if="error" color="error" variant="subtle" :title="error" />
       </form>
     </template>
     <template #footer>
       <UButton color="neutral" variant="ghost" @click="open = false">
-        ยกเลิก
+        {{ t('common.cancel') }}
       </UButton>
       <UButton type="submit" form="asset-form" :loading="busy" :disabled="!form.name.trim()">
-        บันทึก
+        {{ t('common.save') }}
       </UButton>
     </template>
   </UModal>
