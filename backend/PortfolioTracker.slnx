@@ -5,4 +5,7 @@
     <Project Path="src/PortfolioTracker.Domain/PortfolioTracker.Domain.csproj" />
     <Project Path="src/PortfolioTracker.Infrastructure/PortfolioTracker.Infrastructure.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PortfolioTracker.Application.Tests/PortfolioTracker.Application.Tests.csproj" />
+  </Folder>
 </Solution>
