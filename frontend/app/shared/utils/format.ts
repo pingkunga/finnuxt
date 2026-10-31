@@ -1,7 +1,7 @@
 // Active UI locale. Read inside render/formatter calls so templates re-render on switch.
 // th -> Buddhist-era years (th-TH default calendar); en -> Gregorian.
 const localeTag = () => useNuxtApp().$i18n.locale.value === 'en' ? 'en-GB' : 'th-TH'
-const baht = () => new Intl.NumberFormat(localeTag(), { maximumFractionDigits: 0 })
+const baht = () => new Intl.NumberFormat(localeTag(), { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 const num = () => new Intl.NumberFormat(localeTag(), { maximumFractionDigits: 4 })
 
 export const formatBaht = (v: number | null | undefined) => v == null ? '–' : `฿${baht().format(v)}`
