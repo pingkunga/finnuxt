@@ -53,6 +53,10 @@ onMounted(async () => {
         <p class="mt-1 text-2xl font-semibold tabular-nums" :class="gainColor(summary.unrealizedGain)">
           {{ formatSigned(summary.unrealizedGain) }}
         </p>
+        <p v-if="summary.costBasis != null" class="mt-1 text-xs" :class="gainColor(summary.unrealizedGain)">
+          {{ summary.unrealizedGainPct == null ? '' : formatSigned(summary.unrealizedGainPct, '%') }}
+          <span class="text-muted">· {{ t('dashboard.costBasis') }} {{ formatBaht(summary.costBasis) }}</span>
+        </p>
         <p class="mt-1 text-xs text-muted">
           {{ t('dashboard.gainNote') }}
         </p>
@@ -124,6 +128,12 @@ onMounted(async () => {
           </div>
           <div class="h-1.5 overflow-hidden rounded-full bg-elevated">
             <div class="h-full rounded-full bg-primary" :style="{ width: `${Math.min(p.pct, 100)}%` }" />
+          </div>
+          <div v-if="p.cost != null" class="flex flex-wrap gap-x-4 text-xs">
+            <span class="tabular-nums text-muted">{{ t('dashboard.costBasis') }} {{ formatBaht(p.cost) }}</span>
+            <span class="tabular-nums" :class="gainColor(p.gain)">
+              {{ formatSigned(p.gain) }}<template v-if="p.gainPct != null"> ({{ formatSigned(p.gainPct, '%') }})</template>
+            </span>
           </div>
           <div class="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted">
             <span v-for="c in p.categories" :key="c.category" class="tabular-nums">

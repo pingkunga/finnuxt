@@ -7,6 +7,8 @@ export interface Summary {
   projectedAnnualIncome: number | null
   staleAssets: number
   assetCount: number
+  costBasis: number | null
+  unrealizedGainPct: number | null
 }
 export interface AllocationSlice { category: string, value: number, pct: number }
 export interface PortfolioSlice {
@@ -15,6 +17,9 @@ export interface PortfolioSlice {
   total: number
   pct: number
   categories: { category: string, value: number }[]
+  cost: number | null
+  gain: number | null
+  gainPct: number | null
 }
 export interface HistoryPoint { date: string, netWorth: number }
 export interface Mover { assetId: string, name: string, change: number, changePct: number | null }
