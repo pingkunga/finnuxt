@@ -67,21 +67,40 @@ const groups = computed(() => {
     let total = 0
     let saved = 0
     let dirty = false
+    let cost = 0
+    let costedValue = 0
+    let anyCost = false
     const byCat = new Map<string, number>()
     for (const r of g.rows) {
       saved += r.marketValue ?? 0
       const v = previewValue(r, edits[r.assetId]) ?? 0
       total += v
       if (isDirty(edits[r.assetId])) dirty = true
+      const c = costOf(r, edits[r.assetId])
+      if (c != null) { cost += c; costedValue += v; anyCost = true }
       if (v > 0) byCat.set(r.category, (byCat.get(r.category) ?? 0) + v)
     }
     const categories = [...byCat].map(([category, value]) => ({ category, value })).sort((a, b) => b.value - a.value)
-    return { ...g, total, change: dirty ? total - saved : null, categories }
+    const gain = anyCost ? costedValue - cost : null
+    return {
+      ...g, total, change: dirty ? total - saved : null, categories,
+      cost: anyCost ? cost : null, gain, gainPct: gain != null && cost !== 0 ? gain / cost * 100 : null
+    }
   })
 })
 
 const flat = computed(() => groups.value.flatMap(g => g.rows))
 const dirtyRows = computed(() => rows.value.filter(r => isDirty(edits[r.assetId])))
+
+// Gain/loss of one row against its cost basis, following typed values (null when no cost is known).
+function gainOf(r: GridRow) {
+  const e = edits[r.assetId]
+  const cost = costOf(r, e)
+  const v = previewValue(r, e)
+  if (cost == null || v == null) return null
+  const gain = v - cost
+  return { cost, gain, pct: cost === 0 ? null : gain / cost * 100 }
+}
 
 function delta(r: GridRow) {
   const next = previewValue(r, edits[r.assetId])
@@ -185,7 +204,7 @@ const numCls = 'w-28 text-right'
 
     <UCard v-else :ui="{ body: 'p-0 sm:p-0' }">
       <div class="overflow-x-auto">
-        <table class="w-full min-w-[720px] text-sm">
+        <table class="w-full min-w-[820px] text-sm">
           <thead class="border-b border-default text-left text-xs text-muted">
             <tr>
               <th class="px-3 py-2">
@@ -214,6 +233,9 @@ const numCls = 'w-28 text-right'
               <th class="px-3 py-2 text-right">
                 {{ t('update.colChange') }}
               </th>
+              <th class="px-3 py-2 text-right">
+                {{ t('update.colCostGain') }}
+              </th>
               <th class="px-3 py-2">
                 {{ t('update.colNote') }}
               </th>
@@ -223,7 +245,7 @@ const numCls = 'w-28 text-right'
           <tbody>
             <template v-for="g in groups" :key="g.name">
               <tr class="bg-elevated/50">
-                <td :colspan="advanced ? 10 : 7" class="px-3 py-1.5">
+                <td :colspan="advanced ? 11 : 8" class="px-3 py-1.5">
                   <div class="flex flex-wrap items-baseline gap-x-3">
                     <span class="text-xs font-semibold text-muted">{{ g.name }}</span>
                     <span class="ml-auto text-sm font-semibold tabular-nums">{{ formatBaht(g.total) }}</span>
@@ -232,6 +254,12 @@ const numCls = 'w-28 text-right'
                   <div v-if="g.categories.length" class="flex flex-wrap gap-x-4 text-xs font-normal text-muted">
                     <span v-for="c in g.categories" :key="c.category" class="tabular-nums">
                       {{ categoryLabel(c.category) }} {{ formatBaht(c.value) }}
+                    </span>
+                  </div>
+                  <div v-if="g.cost != null" class="flex flex-wrap gap-x-4 text-xs text-muted">
+                    <span class="tabular-nums">{{ t('update.cost') }} {{ formatBaht(g.cost) }}</span>
+                    <span class="tabular-nums" :class="gainColor(g.gain)">
+                      {{ formatSigned(g.gain) }}<template v-if="g.gainPct != null"> ({{ formatSigned(g.gainPct, '%') }})</template>
                     </span>
                   </div>
                 </td>
@@ -313,6 +341,17 @@ const numCls = 'w-28 text-right'
                 </td>
                 <td class="px-3 py-1.5 text-right tabular-nums" :class="gainColor(delta(r))">
                   {{ delta(r) == null ? '' : formatSigned(delta(r)) }}
+                </td>
+                <td class="px-3 py-1.5 text-right tabular-nums">
+                  <template v-if="gainOf(r)">
+                    <div :class="gainColor(gainOf(r)!.gain)">
+                      {{ formatSigned(gainOf(r)!.gain) }}<template v-if="gainOf(r)!.pct != null"> ({{ formatSigned(gainOf(r)!.pct, '%') }})</template>
+                    </div>
+                    <div class="text-xs text-muted">
+                      {{ t('update.cost') }} {{ formatBaht(gainOf(r)!.cost) }}
+                    </div>
+                  </template>
+                  <span v-else class="text-muted">–</span>
                 </td>
                 <td class="px-3 py-1.5">
                   <UInput

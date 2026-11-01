@@ -80,6 +80,13 @@ export function previewValue(row: GridRow, e: RowEdit | undefined): number | nul
   return row.marketValue
 }
 
+// Cost basis of a row after saving: quantity x average cost, null when either is unknown.
+export function costOf(row: GridRow, e: RowEdit | undefined): number | null {
+  const q = (e ? parseNum(e.quantity) : null) ?? row.quantity
+  const c = (e ? parseNum(e.averageCost) : null) ?? row.averageCost
+  return q != null && c != null ? q * c : null
+}
+
 export function useUpdateEntry() {
   const api = useApi()
   return {
