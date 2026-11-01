@@ -28,7 +28,7 @@ public static class DependencyInjection
         s.AddScoped<GetGridHandler>().AddScoped<SaveEntriesHandler>();
         s.AddScoped<GetAssetHistoryHandler>().AddScoped<DeleteTransactionHandler>();
         s.AddScoped<GetSummaryHandler>().AddScoped<GetAllocationHandler>()
-         .AddScoped<GetHistoryHandler>().AddScoped<GetTopMoversHandler>();
+         .AddScoped<GetHistoryHandler>().AddScoped<GetTopMoversHandler>().AddScoped<GetByPortfolioHandler>();
         s.AddScoped<PreviewImportHandler>().AddScoped<CommitImportHandler>();
         return s;
     }

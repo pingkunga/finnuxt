@@ -8,6 +8,8 @@ public record SummaryResponse(
     decimal NetWorth, DateOnly? AsOf, decimal? ChangeAmount, decimal? ChangePct,
     decimal? UnrealizedGain, decimal? ProjectedAnnualIncome, int StaleAssets, int AssetCount);
 public record AllocationSlice(string Category, decimal Value, decimal Pct);
+public record CategoryAmount(string Category, decimal Value);
+public record PortfolioSlice(Guid PortfolioId, string Name, decimal Total, decimal Pct, List<CategoryAmount> Categories);
 public record HistoryPoint(DateOnly Date, decimal NetWorth);
 public record Mover(Guid AssetId, string Name, decimal Change, decimal? ChangePct);
 
@@ -78,6 +80,37 @@ public class GetAllocationHandler(IApplicationDbContext db)
             .Where(x => x.Value > 0).OrderByDescending(x => x.Value).ToList();
         var total = rows.Sum(x => x.Value);
         return rows.Select(x => new AllocationSlice(x.Category, x.Value, total == 0 ? 0 : Math.Round(x.Value / total * 100, 2))).ToList();
+    }
+}
+
+// Same "latest position per active asset" rule as allocation, grouped by account then category,
+// so the account totals add up to Net Worth.
+public class GetByPortfolioHandler(IApplicationDbContext db)
+{
+    public async Task<List<PortfolioSlice>> Handle(CancellationToken ct)
+    {
+        var assets = await db.Assets.Where(a => a.IsActive).ToListAsync(ct);
+        var names = await db.Portfolios.ToDictionaryAsync(p => p.Id, p => p.Name, ct);
+        var byAsset = await NetWorthMath.Load(db, assets.Select(a => a.Id), ct);
+
+        var groups = assets
+            .Select(a => new { a.PortfolioId, a.Category, Value = byAsset.GetValueOrDefault(a.Id)?.LastOrDefault()?.MarketValue ?? 0m })
+            .Where(x => x.Value > 0)
+            .GroupBy(x => x.PortfolioId)
+            .Select(g => new
+            {
+                PortfolioId = g.Key,
+                Total = g.Sum(x => x.Value),
+                Categories = g.GroupBy(x => x.Category)
+                    .Select(c => new CategoryAmount(c.Key.ToString(), c.Sum(x => x.Value)))
+                    .OrderByDescending(c => c.Value).ToList()
+            })
+            .OrderByDescending(x => x.Total).ToList();
+
+        var grand = groups.Sum(x => x.Total);
+        return groups.Select(x => new PortfolioSlice(
+            x.PortfolioId, names.GetValueOrDefault(x.PortfolioId) ?? "", x.Total,
+            grand == 0 ? 0 : Math.Round(x.Total / grand * 100, 2), x.Categories)).ToList();
     }
 }
 

@@ -87,6 +87,7 @@ public static class DashboardEndpoints
         var g = app.MapGroup("/api/dashboard").RequireAuthorization();
         g.MapGet("/summary", (GetSummaryHandler h, CancellationToken ct) => h.Handle(ct));
         g.MapGet("/allocation", (GetAllocationHandler h, CancellationToken ct) => h.Handle(ct));
+        g.MapGet("/by-portfolio", (GetByPortfolioHandler h, CancellationToken ct) => h.Handle(ct));
         g.MapGet("/history", (GetHistoryHandler h, CancellationToken ct) => h.Handle(ct));
         g.MapGet("/top-movers", (GetTopMoversHandler h, CancellationToken ct) => h.Handle(ct));
     }
