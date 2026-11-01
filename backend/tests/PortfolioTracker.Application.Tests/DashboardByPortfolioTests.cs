@@ -12,8 +12,8 @@ public class DashboardByPortfolioTests
         Category = cat, IsActive = active
     };
 
-    private static Position P(Asset a, DateOnly d, decimal mv) =>
-        new() { Id = Guid.NewGuid(), AssetId = a.Id, UserId = a.UserId, AsOfDate = d, MarketValue = mv };
+    private static Position P(Asset a, DateOnly d, decimal mv, decimal? qty = null, decimal? avgCost = null) =>
+        new() { Id = Guid.NewGuid(), AssetId = a.Id, UserId = a.UserId, AsOfDate = d, MarketValue = mv, Quantity = qty, AverageCost = avgCost };
 
     [Fact]
     public async Task Groups_latest_values_by_account_then_category()
@@ -58,5 +58,35 @@ public class DashboardByPortfolioTests
         await db.SaveChangesAsync();
 
         Assert.Empty(await new GetByPortfolioHandler(db).Handle(default));
+    }
+
+    [Fact]
+    public async Task Cost_and_gain_cover_only_assets_with_a_cost_basis()
+    {
+        var db = TestDb.Create();
+        var mixed = new Portfolio { Id = Guid.NewGuid(), Name = "Mixed" };
+        var plain = new Portfolio { Id = Guid.NewGuid(), Name = "Plain" };
+        var stock = A(mixed.Id, AssetCategory.StockPort);
+        var deposit = A(mixed.Id, AssetCategory.Deposit);
+        var bank = A(plain.Id, AssetCategory.Deposit);
+        db.Portfolios.AddRange(mixed, plain);
+        db.Assets.AddRange(stock, deposit, bank);
+        var d = new DateOnly(2026, 10, 1);
+        db.Positions.AddRange(
+            P(stock, d, 3500m, qty: 100m, avgCost: 30m), // cost 3000, gain 500
+            P(deposit, d, 1000m),                         // no cost: not counted in cost/gain
+            P(bank, d, 200m));
+        await db.SaveChangesAsync();
+
+        var res = await new GetByPortfolioHandler(db).Handle(default);
+
+        var m = res.Single(x => x.Name == "Mixed");
+        Assert.Equal(4500m, m.Total);
+        Assert.Equal((3000m, 500m, 16.67m), (m.Cost, m.Gain, m.GainPct));
+        var p = res.Single(x => x.Name == "Plain");
+        Assert.Equal((null, null, null), (p.Cost, p.Gain, p.GainPct));
+
+        var sum = await new GetSummaryHandler(db).Handle(default);
+        Assert.Equal((3000m, 500m, 16.67m), (sum.CostBasis, sum.UnrealizedGain, sum.UnrealizedGainPct));
     }
 }
