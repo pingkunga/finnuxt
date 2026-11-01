@@ -45,6 +45,7 @@
     "toLogin": "มีบัญชีแล้ว? เข้าสู่ระบบ"
   },
   "dashboard": {
+    "byAccount": "สรุปตามบัญชี",
     "netWorth": "Net Worth (มูลค่าสุทธิ)",
     "asOf": "ณ",
     "changeFromPrev": "เปลี่ยนจากเดือนก่อน",

@@ -62,7 +62,22 @@ const groups = computed(() => {
     map.get(r.portfolioId)!.rows.push(r)
   }
   for (const g of map.values()) g.rows.sort((a, b) => (b.daysSinceUpdate ?? 9999) - (a.daysSinceUpdate ?? 9999))
-  return [...map.values()]
+  return [...map.values()].map((g) => {
+    // Totals follow what Save will store (typed value, else qty x price, else the saved value).
+    let total = 0
+    let saved = 0
+    let dirty = false
+    const byCat = new Map<string, number>()
+    for (const r of g.rows) {
+      saved += r.marketValue ?? 0
+      const v = previewValue(r, edits[r.assetId]) ?? 0
+      total += v
+      if (isDirty(edits[r.assetId])) dirty = true
+      if (v > 0) byCat.set(r.category, (byCat.get(r.category) ?? 0) + v)
+    }
+    const categories = [...byCat].map(([category, value]) => ({ category, value })).sort((a, b) => b.value - a.value)
+    return { ...g, total, change: dirty ? total - saved : null, categories }
+  })
 })
 
 const flat = computed(() => groups.value.flatMap(g => g.rows))
@@ -208,8 +223,17 @@ const numCls = 'w-28 text-right'
           <tbody>
             <template v-for="g in groups" :key="g.name">
               <tr class="bg-elevated/50">
-                <td :colspan="advanced ? 10 : 7" class="px-3 py-1.5 text-xs font-semibold text-muted">
-                  {{ g.name }}
+                <td :colspan="advanced ? 10 : 7" class="px-3 py-1.5">
+                  <div class="flex flex-wrap items-baseline gap-x-3">
+                    <span class="text-xs font-semibold text-muted">{{ g.name }}</span>
+                    <span class="ml-auto text-sm font-semibold tabular-nums">{{ formatBaht(g.total) }}</span>
+                    <span v-if="g.change != null" class="text-xs tabular-nums" :class="gainColor(g.change)">{{ formatSigned(g.change) }}</span>
+                  </div>
+                  <div v-if="g.categories.length" class="flex flex-wrap gap-x-4 text-xs font-normal text-muted">
+                    <span v-for="c in g.categories" :key="c.category" class="tabular-nums">
+                      {{ categoryLabel(c.category) }} {{ formatBaht(c.value) }}
+                    </span>
+                  </div>
                 </td>
               </tr>
               <tr v-for="r in g.rows" :key="r.assetId" class="border-b border-default last:border-0" :class="{ 'bg-primary/5': isDirty(edits[r.assetId]) }">

@@ -45,6 +45,7 @@
     "toLogin": "Already have an account? Log in"
   },
   "dashboard": {
+    "byAccount": "By account",
     "netWorth": "Net Worth",
     "asOf": "As of",
     "changeFromPrev": "Change since last month",

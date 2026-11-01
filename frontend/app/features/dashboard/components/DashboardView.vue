@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Summary, AllocationSlice, HistoryPoint, Mover } from '../composables/useDashboard'
+import type { Summary, AllocationSlice, HistoryPoint, Mover, PortfolioSlice } from '../composables/useDashboard'
 
 const { t } = useI18n()
 const { load } = useDashboard()
@@ -7,11 +7,12 @@ const summary = ref<Summary | null>(null)
 const allocation = ref<AllocationSlice[]>([])
 const history = ref<HistoryPoint[]>([])
 const movers = ref<Mover[]>([])
+const byPortfolio = ref<PortfolioSlice[]>([])
 const error = ref('')
 
 onMounted(async () => {
   try {
-    ({ summary: summary.value, allocation: allocation.value, history: history.value, movers: movers.value } = await load())
+    ({ summary: summary.value, allocation: allocation.value, history: history.value, movers: movers.value, byPortfolio: byPortfolio.value } = await load())
   } catch (e) {
     error.value = (e as Error).message
   }
@@ -107,6 +108,31 @@ onMounted(async () => {
         </p>
       </UCard>
     </div>
+
+    <UCard v-if="byPortfolio.length">
+      <template #header>
+        <h2 class="font-medium">
+          {{ t('dashboard.byAccount') }}
+        </h2>
+      </template>
+      <ul class="divide-y divide-default">
+        <li v-for="p in byPortfolio" :key="p.portfolioId" class="space-y-1.5 py-3">
+          <div class="flex items-baseline gap-3">
+            <span class="font-medium">{{ p.name }}</span>
+            <span class="ml-auto font-semibold tabular-nums">{{ formatBaht(p.total) }}</span>
+            <span class="w-14 text-right text-sm tabular-nums text-muted">{{ formatNumber(p.pct) }}%</span>
+          </div>
+          <div class="h-1.5 overflow-hidden rounded-full bg-elevated">
+            <div class="h-full rounded-full bg-primary" :style="{ width: `${Math.min(p.pct, 100)}%` }" />
+          </div>
+          <div class="flex flex-wrap gap-x-4 gap-y-0.5 text-xs text-muted">
+            <span v-for="c in p.categories" :key="c.category" class="tabular-nums">
+              {{ categoryLabel(c.category) }} {{ formatBaht(c.value) }}
+            </span>
+          </div>
+        </li>
+      </ul>
+    </UCard>
 
     <UCard v-if="movers.length">
       <template #header>

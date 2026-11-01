@@ -9,19 +9,27 @@ export interface Summary {
   assetCount: number
 }
 export interface AllocationSlice { category: string, value: number, pct: number }
+export interface PortfolioSlice {
+  portfolioId: string
+  name: string
+  total: number
+  pct: number
+  categories: { category: string, value: number }[]
+}
 export interface HistoryPoint { date: string, netWorth: number }
 export interface Mover { assetId: string, name: string, change: number, changePct: number | null }
 
 export function useDashboard() {
   const api = useApi()
   async function load() {
-    const [summary, allocation, history, movers] = await Promise.all([
+    const [summary, allocation, history, movers, byPortfolio] = await Promise.all([
       api.get<Summary>('/api/dashboard/summary'),
       api.get<AllocationSlice[]>('/api/dashboard/allocation'),
       api.get<HistoryPoint[]>('/api/dashboard/history'),
-      api.get<Mover[]>('/api/dashboard/top-movers')
+      api.get<Mover[]>('/api/dashboard/top-movers'),
+      api.get<PortfolioSlice[]>('/api/dashboard/by-portfolio')
     ])
-    return { summary, allocation, history, movers }
+    return { summary, allocation, history, movers, byPortfolio }
   }
   return { load }
 }
