@@ -40,6 +40,14 @@ export interface HistoryEntry {
   marketPrice: number | null
 }
 
+// Yahoo close offered for a row's Price cell on the chosen entry date (THB only).
+export interface SuggestedPrice {
+  assetId: string
+  symbol: string
+  price: number
+  priceDate: string
+}
+
 // Cell text typed by the user. Empty string = "no change" (server carries the latest value forward).
 export interface RowEdit {
   quantity: string
@@ -80,6 +88,7 @@ export function useUpdateEntry() {
       api.post<SaveResponse>('/api/update-entry', { date, rows }),
     // Best effort: pulls Yahoo prices for the saved assets' tickers into price_history.
     syncPrices: (assetIds: string[]) => api.post<{ symbol: string, added: number, error: string | null }[]>('/api/price-history/sync', { assetIds }),
+    suggestPrices: (date: string) => api.get<SuggestedPrice[]>('/api/price-history/suggest', { date }),
     loadHistory: (assetId: string) => api.get<HistoryEntry[]>(`/api/assets/${assetId}/history`),
     deleteEntry: (transactionId: string) => api.del<{ laterEntries: number }>(`/api/transactions/${transactionId}`)
   }

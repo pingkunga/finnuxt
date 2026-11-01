@@ -138,6 +138,8 @@
     "colChange": "Change",
     "colNote": "Note",
     "unchanged": "No change",
+    "usePrice": "Use market {price}",
+    "suggestedHint": "{symbol} close on {date} from Yahoo",
     "viewHistory": "View history",
     "unsaved": "{n} unsaved rows",
     "clear": "Clear",

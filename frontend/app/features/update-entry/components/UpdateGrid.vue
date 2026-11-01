@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { GridRow, RowEdit } from '../composables/useUpdateEntry'
+import type { GridRow, RowEdit, SuggestedPrice } from '../composables/useUpdateEntry'
 
-const { loadGrid, save, syncPrices } = useUpdateEntry()
+const { loadGrid, save, syncPrices, suggestPrices } = useUpdateEntry()
 const { t } = useI18n()
 const toast = useToast()
 
@@ -24,7 +24,33 @@ async function load() {
     loading.value = false
   }
 }
-onMounted(load)
+// Yahoo close on the entry date, offered (never applied) in the Price cell.
+const suggestions = ref<Record<string, SuggestedPrice>>({})
+async function loadSuggestions() {
+  const forDate = date.value
+  try {
+    const list = await suggestPrices(forDate)
+    if (forDate === date.value) suggestions.value = Object.fromEntries(list.map(s => [s.assetId, s]))
+  } catch {
+    suggestions.value = {}
+  }
+}
+watch(date, () => { if (date.value) loadSuggestions() })
+
+onMounted(async () => {
+  await load()
+  loadSuggestions()
+  // Make sure prices exist for tickered assets (server skips symbols fetched in the last 6 h).
+  const ids = rows.value.filter(r => r.ticker).map(r => r.assetId)
+  if (ids.length) syncPrices(ids).then(loadSuggestions).catch(() => {})
+})
+
+const useSuggestion = (r: GridRow) => {
+  const s = suggestions.value[r.assetId]
+  if (s) edit(r.assetId).price = String(s.price)
+}
+const suggestionFor = (r: GridRow) => isEmptyCell(edits[r.assetId]?.price) ? suggestions.value[r.assetId] : undefined
+const isEmptyCell = (v: string | undefined) => !v || v.trim() === ''
 
 const edit = (id: string) => edits[id]!
 
@@ -230,6 +256,15 @@ const numCls = 'w-28 text-right'
                       :data-cell="`price-${flat.indexOf(r)}`"
                       @keydown.enter.prevent="focusNext('price', flat.indexOf(r))"
                     />
+                    <button
+                      v-if="suggestionFor(r)"
+                      type="button"
+                      class="mt-0.5 block w-28 text-right text-xs text-primary hover:underline"
+                      :title="t('update.suggestedHint', { symbol: suggestionFor(r)!.symbol, date: formatDate(suggestionFor(r)!.priceDate) })"
+                      @click="useSuggestion(r)"
+                    >
+                      {{ t('update.usePrice', { price: formatNumber(suggestionFor(r)!.price) }) }}
+                    </button>
                   </td>
                   <td class="px-3 py-1.5">
                     <UInput

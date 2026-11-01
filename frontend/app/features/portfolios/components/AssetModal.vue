@@ -6,6 +6,7 @@ const open = defineModel<boolean>('open', { default: false })
 const emit = defineEmits<{ saved: [] }>()
 
 const { saveAsset } = usePortfolios()
+const api = useApi()
 const { t } = useI18n()
 const toast = useToast()
 
@@ -35,7 +36,7 @@ async function submit() {
   error.value = ''
   busy.value = true
   try {
-    await saveAsset(props.asset?.id ?? null, {
+    const saved = await saveAsset(props.asset?.id ?? null, {
       portfolioId: props.portfolioId,
       name: form.name,
       ticker: form.ticker || null,
@@ -44,6 +45,8 @@ async function submit() {
       yieldRatePct: form.yieldRatePct ?? null,
       isActive: form.isActive
     })
+    // Best effort: pull Yahoo prices for a new/changed ticker so suggestions exist at the next update.
+    if (form.ticker.trim() && saved?.id) api.post('/api/price-history/sync', { assetIds: [saved.id] }).catch(() => {})
     toast.add({ title: t('common.saved'), color: 'success' })
     open.value = false
     emit('saved')

@@ -138,6 +138,8 @@
     "colChange": "เปลี่ยน",
     "colNote": "หมายเหตุ",
     "unchanged": "ไม่เปลี่ยน",
+    "usePrice": "ใช้ราคาตลาด {price}",
+    "suggestedHint": "ราคาปิด {symbol} ณ {date} จาก Yahoo",
     "viewHistory": "ดูประวัติ",
     "unsaved": "ยังไม่ได้บันทึก {n} แถว",
     "clear": "ล้าง",
