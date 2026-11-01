@@ -8,5 +8,7 @@ public class PriceHistory
     public DateOnly PriceDate { get; set; }
     public decimal Close { get; set; }
     public decimal? AdjClose { get; set; }
+    // ISO currency Yahoo reports for the symbol (null = unknown). Only THB is ever shown to users.
+    public string? Currency { get; set; }
     public DateTimeOffset FetchedAt { get; set; }
 }

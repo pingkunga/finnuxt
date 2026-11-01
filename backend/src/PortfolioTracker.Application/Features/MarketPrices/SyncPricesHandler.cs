@@ -64,13 +64,14 @@ public class SyncPricesHandler(IApplicationDbContext db, IPriceHistoryFetcher fe
             {
                 row.Close = pt.Close;
                 row.AdjClose = pt.AdjClose;
+                row.Currency = pt.Currency;
                 row.FetchedAt = now;
             }
             else
             {
                 db.PriceHistory.Add(new PriceHistory
                 {
-                    Symbol = symbol, PriceDate = pt.Date, Close = pt.Close, AdjClose = pt.AdjClose, FetchedAt = now
+                    Symbol = symbol, PriceDate = pt.Date, Close = pt.Close, AdjClose = pt.AdjClose, Currency = pt.Currency, FetchedAt = now
                 });
                 added++;
             }

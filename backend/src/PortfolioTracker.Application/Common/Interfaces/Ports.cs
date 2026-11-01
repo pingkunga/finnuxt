@@ -15,7 +15,7 @@ public interface IApplicationDbContext
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }
 
-public record PricePoint(DateOnly Date, decimal Close, decimal? AdjClose);
+public record PricePoint(DateOnly Date, decimal Close, decimal? AdjClose, string? Currency = null);
 
 public interface IPriceHistoryFetcher
 {

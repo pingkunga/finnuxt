@@ -48,6 +48,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
             e.Property(x => x.Symbol).HasMaxLength(20);
             e.Property(x => x.Close).HasPrecision(18, 6);
             e.Property(x => x.AdjClose).HasPrecision(18, 6);
+            e.Property(x => x.Currency).HasMaxLength(3);
         });
 
         b.Entity<Asset>(e =>

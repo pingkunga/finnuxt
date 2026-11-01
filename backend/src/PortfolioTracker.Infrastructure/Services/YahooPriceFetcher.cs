@@ -30,6 +30,9 @@ public class YahooPriceFetcher(HttpClient http) : IPriceHistoryFetcher
         if (!result.TryGetProperty("timestamp", out var stamps) || stamps.ValueKind != JsonValueKind.Array) return [];
 
         var tz = ResolveZone(result);
+        string? currency = null;
+        if (result.TryGetProperty("meta", out var meta) && meta.TryGetProperty("currency", out var cur) && cur.ValueKind == JsonValueKind.String)
+            currency = cur.GetString()?.ToUpperInvariant();
         var indicators = result.GetProperty("indicators");
         var closes = indicators.GetProperty("quote")[0].GetProperty("close");
         JsonElement? adj = null;
@@ -47,7 +50,7 @@ public class YahooPriceFetcher(HttpClient http) : IPriceHistoryFetcher
             decimal? adjClose = null;
             if (adj is { } arr && i < arr.GetArrayLength() && arr[i].ValueKind == JsonValueKind.Number)
                 adjClose = arr[i].GetDecimal();
-            points.Add(new PricePoint(date, closes[i].GetDecimal(), adjClose));
+            points.Add(new PricePoint(date, closes[i].GetDecimal(), adjClose, currency));
         }
         return points;
     }

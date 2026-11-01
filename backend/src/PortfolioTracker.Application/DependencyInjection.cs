@@ -18,6 +18,7 @@ public static class DependencyInjection
     {
         s.TryAddSingleton(TimeProvider.System);
         s.AddScoped<SyncPricesHandler>();
+        s.AddScoped<SuggestPricesHandler>();
         s.AddScoped<TokenIssuer>();
         s.AddScoped<RegisterHandler>().AddScoped<LoginHandler>().AddScoped<RefreshHandler>().AddScoped<GetMeHandler>();
         s.AddScoped<ListPortfoliosHandler>().AddScoped<CreatePortfolioHandler>()

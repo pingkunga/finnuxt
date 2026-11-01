@@ -57,6 +57,7 @@ public static class PriceHistoryEndpoints
     {
         var g = app.MapGroup("/api/price-history").RequireAuthorization();
         g.MapPost("/sync", (SyncPricesRequest r, SyncPricesHandler h, CancellationToken ct) => h.Handle(r, ct));
+        g.MapGet("/suggest", (DateOnly date, SuggestPricesHandler h, CancellationToken ct) => h.Handle(date, ct));
     }
 }
 

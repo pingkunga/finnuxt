@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using PortfolioTracker.Application.Common;
 using PortfolioTracker.Application.Common.Exceptions;
 using PortfolioTracker.Application.Common.Interfaces;
 using PortfolioTracker.Domain.Entities;
@@ -22,19 +23,18 @@ public class GetAssetHistoryHandler(IApplicationDbContext db)
         var positions = (await db.Positions.Where(p => p.AssetId == assetId).ToListAsync(ct))
             .ToDictionary(p => p.AsOfDate);
 
-        // Market close on the entry date (or the last trading day within 7 days before it).
         // price_history has no user column: it is read only via this user's own asset ticker.
         var prices = new List<PriceHistory>();
         var ticker = asset.Ticker?.Trim().ToUpperInvariant();
         if (!string.IsNullOrEmpty(ticker) && txns.Count > 0)
         {
-            var lo = txns.Min(t => t.TxnDate).AddDays(-7);
+            var lo = txns.Min(t => t.TxnDate).AddDays(-PriceLookup.MaxLookbackDays);
             var hi = txns.Max(t => t.TxnDate);
-            prices = await db.PriceHistory.Where(p => p.Symbol == ticker && p.PriceDate >= lo && p.PriceDate <= hi)
+            prices = await db.PriceHistory
+                .Where(p => p.Symbol == ticker && p.Currency == PriceLookup.Currency && p.PriceDate >= lo && p.PriceDate <= hi)
                 .OrderBy(p => p.PriceDate).ToListAsync(ct);
         }
-        decimal? MarketPriceOn(DateOnly d) =>
-            prices.LastOrDefault(p => p.PriceDate <= d && p.PriceDate >= d.AddDays(-7))?.Close;
+        decimal? MarketPriceOn(DateOnly d) => PriceLookup.CloseOn(prices, d);
 
         decimal? prev = null;
         var list = new List<HistoryEntry>();

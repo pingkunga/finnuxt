@@ -33,6 +33,16 @@ public class YahooParseTests
     }
 
     [Fact]
+    public void Reads_currency_from_meta()
+    {
+        var pts = YahooPriceFetcher.Parse("""
+            {"chart":{"result":[{"meta":{"currency":"thb","exchangeTimezoneName":"Asia/Bangkok"},
+              "timestamp":[1735786800],"indicators":{"quote":[{"close":[35.25]}]}}],"error":null}}
+            """);
+        Assert.Equal("THB", Assert.Single(pts).Currency);
+    }
+
+    [Fact]
     public void Missing_timestamps_returns_empty()
     {
         Assert.Empty(YahooPriceFetcher.Parse("""{"chart":{"result":[{"meta":{}}],"error":null}}"""));
@@ -183,14 +193,73 @@ public class HistoryMarketPriceTests
                 TxnDate = d, Type = TransactionType.Adjust, Amount = 1000m
             });
         db.PriceHistory.AddRange(
-            new PriceHistory { Symbol = "PTT.BK", PriceDate = new DateOnly(2026, 10, 30), Close = 33.5m },
-            new PriceHistory { Symbol = "PTT.BK", PriceDate = new DateOnly(2026, 10, 29), Close = 33m },
-            new PriceHistory { Symbol = "OTHER.BK", PriceDate = new DateOnly(2026, 9, 1), Close = 99m });
+            new PriceHistory { Symbol = "PTT.BK", PriceDate = new DateOnly(2026, 10, 30), Close = 33.5m, Currency = "THB" },
+            new PriceHistory { Symbol = "PTT.BK", PriceDate = new DateOnly(2026, 10, 29), Close = 33m, Currency = "THB" },
+            new PriceHistory { Symbol = "OTHER.BK", PriceDate = new DateOnly(2026, 9, 1), Close = 99m, Currency = "THB" });
         await db.SaveChangesAsync();
 
         var list = await new GetAssetHistoryHandler(db).Handle(asset.Id, default);
 
         Assert.Equal(33.5m, list.Single(e => e.Date == sat).MarketPrice);
         Assert.Null(list.Single(e => e.Date == old).MarketPrice);
+    }
+}
+
+public class SuggestPricesHandlerTests
+{
+    private static Asset NewAsset(string? ticker, bool active = true) => new()
+    {
+        Id = Guid.NewGuid(), PortfolioId = Guid.NewGuid(), UserId = Guid.NewGuid(),
+        Name = Guid.NewGuid().ToString("N"), Ticker = ticker, IsActive = active
+    };
+
+    private static PriceHistory Px(string symbol, DateOnly d, decimal close, string? cur = "THB") =>
+        new() { Symbol = symbol, PriceDate = d, Close = close, Currency = cur };
+
+    [Fact]
+    public async Task Suggests_close_on_the_entry_date_not_today()
+    {
+        var db = TestDb.Create();
+        var a = NewAsset("ptt.bk");
+        db.Assets.Add(a);
+        db.PriceHistory.AddRange(
+            Px("PTT.BK", new DateOnly(2026, 10, 15), 34m),
+            Px("PTT.BK", new DateOnly(2026, 10, 16), 35m),
+            Px("PTT.BK", new DateOnly(2026, 11, 1), 40m));
+        await db.SaveChangesAsync();
+
+        var res = await new SuggestPricesHandler(db).Handle(new DateOnly(2026, 10, 15), default);
+
+        var s = Assert.Single(res);
+        Assert.Equal(a.Id, s.AssetId);
+        Assert.Equal(34m, s.Price);
+        Assert.Equal(new DateOnly(2026, 10, 15), s.PriceDate);
+    }
+
+    [Fact]
+    public async Task Weekend_falls_back_to_previous_trading_day_but_not_beyond_seven_days()
+    {
+        var db = TestDb.Create();
+        db.Assets.Add(NewAsset("PTT.BK"));
+        db.PriceHistory.Add(Px("PTT.BK", new DateOnly(2026, 10, 16), 35m)); // Friday
+        await db.SaveChangesAsync();
+        var h = new SuggestPricesHandler(db);
+
+        Assert.Equal(35m, Assert.Single(await h.Handle(new DateOnly(2026, 10, 17), default)).Price); // Saturday
+        Assert.Empty(await h.Handle(new DateOnly(2026, 10, 24), default)); // 8 days later
+        Assert.Empty(await h.Handle(new DateOnly(2026, 10, 15), default)); // never a later day's price
+    }
+
+    [Fact]
+    public async Task Skips_non_thb_unknown_currency_no_ticker_and_inactive_assets()
+    {
+        var db = TestDb.Create();
+        var d = new DateOnly(2026, 10, 15);
+        db.Assets.AddRange(NewAsset("AAPL"), NewAsset("UNK.BK"), NewAsset(null), NewAsset("OLD.BK", active: false));
+        db.PriceHistory.AddRange(
+            Px("AAPL", d, 200m, "USD"), Px("UNK.BK", d, 10m, null), Px("OLD.BK", d, 5m));
+        await db.SaveChangesAsync();
+
+        Assert.Empty(await new SuggestPricesHandler(db).Handle(d, default));
     }
 }
