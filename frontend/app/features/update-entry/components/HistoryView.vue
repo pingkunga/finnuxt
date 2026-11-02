@@ -12,6 +12,9 @@ const entries = ref<HistoryEntry[]>([])
 const loading = ref(false)
 const pending = ref<HistoryEntry | null>(null)
 
+const typeLabel = (type: string) =>
+  type === 'Buy' ? t('history.typeBuy') : type === 'Sell' ? t('history.typeSell') : type === 'Adjust' ? t('history.typeAdjust') : type
+
 const items = computed(() => assets.value.map(a => ({ value: a.assetId, label: `${a.portfolioName} · ${a.assetName}` })))
 
 async function loadEntries() {
@@ -82,6 +85,9 @@ async function confirmDelete() {
               <th class="px-3 py-2">
                 {{ t('history.date') }}
               </th>
+              <th class="px-3 py-2">
+                {{ t('history.type') }}
+              </th>
               <th class="px-3 py-2 text-right">
                 {{ t('history.amount') }}
               </th>
@@ -101,6 +107,18 @@ async function confirmDelete() {
             <tr v-for="e in entries" :key="e.transactionId" class="border-b border-default last:border-0">
               <td class="px-3 py-2">
                 {{ formatDate(e.date) }}
+              </td>
+              <td class="px-3 py-2">
+                <div>{{ typeLabel(e.type) }}</div>
+                <div v-if="e.type === 'Buy' || e.type === 'Sell'" class="text-xs tabular-nums text-muted">
+                  {{ formatNumber(e.quantity) }} × {{ formatNumber(e.price) }}<template v-if="e.fee"> · {{ t('history.fee') }} {{ formatNumber(e.fee) }}</template>
+                </div>
+                <div v-if="e.realizedGain != null" class="text-xs tabular-nums" :class="gainColor(e.realizedGain)">
+                  {{ t('history.realized') }} {{ formatSigned(e.realizedGain) }}
+                </div>
+                <div v-if="e.lots?.length" class="text-xs tabular-nums text-muted">
+                  {{ t('history.lotsUsed') }}: {{ e.lots.map(l => `${formatNumber(l.quantity)}@${formatNumber(l.unitCost)}`).join(', ') }}
+                </div>
               </td>
               <td class="px-3 py-2 text-right tabular-nums">
                 {{ formatBaht(e.marketValue ?? e.amount) }}

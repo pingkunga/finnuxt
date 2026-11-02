@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { GridRow, RowEdit, SuggestedPrice } from '../composables/useUpdateEntry'
+import type { GridRow, RowEdit, SuggestedPrice, TradeDraft } from '../composables/useUpdateEntry'
 
 const { loadGrid, save, syncPrices, suggestPrices } = useUpdateEntry()
 const { t } = useI18n()
@@ -15,6 +15,7 @@ const saving = ref(false)
 
 async function load() {
   loading.value = true
+  for (const k of Object.keys(lotsByAsset)) delete lotsByAsset[k]
   try {
     rows.value = await loadGrid()
     for (const r of rows.value) edits[r.assetId] ??= emptyEdit()
@@ -53,6 +54,23 @@ const suggestionFor = (r: GridRow) => isEmptyCell(edits[r.assetId]?.price) ? sug
 const isEmptyCell = (v: string | undefined) => !v || v.trim() === ''
 
 const edit = (id: string) => edits[id]!
+
+// ---- Buy / Sell (lots): staged from the dialog, saved with everything else ----
+const tradeRow = ref<GridRow | null>(null)
+const hasTrade = (r: GridRow) => !!edits[r.assetId]?.tradeSide && parseNum(edits[r.assetId]!.tradeQty) != null
+const tradeOf = (r: GridRow) => tradePreview(r, edits[r.assetId])
+
+function confirmTrade(d: TradeDraft) {
+  const r = tradeRow.value
+  if (!r) return
+  const e = edit(r.assetId)
+  Object.assign(e, { tradeSide: d.tradeSide, tradeQty: d.tradeQty, tradePrice: d.tradePrice, tradeFee: d.tradeFee, picks: d.picks, quantity: '', averageCost: '' })
+  tradeRow.value = null
+}
+
+function clearTrade(r: GridRow) {
+  Object.assign(edit(r.assetId), { tradeSide: '', tradeQty: '', tradePrice: '', tradeFee: '', picks: {} })
+}
 
 // Group by account, oldest-updated first inside each group (stale rows float up).
 const groups = computed(() => {
@@ -134,10 +152,19 @@ async function submit() {
   try {
     const res = await save(date.value, dirtyRows.value.map((r) => {
       const e = edits[r.assetId]!
+      const trade = hasTrade(r)
+      const picks = trade && e.tradeSide === 'Sell'
+        ? Object.entries(e.picks).map(([k, v]) => ({ lotTxnId: k === 'opening' ? null : k, quantity: parseNum(v) ?? 0 })).filter(p => p.quantity > 0)
+        : []
       return {
+        tradeSide: trade ? e.tradeSide : null,
+        tradeQuantity: trade ? parseNum(e.tradeQty) : null,
+        tradePrice: trade ? parseNum(e.tradePrice) : null,
+        tradeFee: trade ? parseNum(e.tradeFee) : null,
+        lotAllocations: picks.length ? picks : null,
         assetId: r.assetId,
-        quantity: parseNum(e.quantity),
-        averageCost: parseNum(e.averageCost),
+        quantity: trade ? null : parseNum(e.quantity),
+        averageCost: trade ? null : parseNum(e.averageCost),
         price: parseNum(e.price),
         marketValue: parseNum(e.marketValue),
         note: e.note.trim() || null
@@ -239,7 +266,7 @@ const numCls = 'w-28 text-right'
               <th class="px-3 py-2">
                 {{ t('update.colNote') }}
               </th>
-              <th class="w-8" />
+              <th class="w-16" />
             </tr>
           </thead>
           <tbody>
@@ -272,6 +299,12 @@ const numCls = 'w-28 text-right'
                   <div class="text-xs text-muted">
                     {{ categoryLabel(r.category) }}
                   </div>
+                  <div v-if="hasTrade(r)" class="mt-1 flex items-center gap-1 text-xs">
+                    <UBadge color="primary" variant="subtle" size="sm" class="tabular-nums">
+                      {{ t('update.chip', { side: edits[r.assetId]!.tradeSide === 'Buy' ? t('update.buy') : t('update.sell'), qty: edits[r.assetId]!.tradeQty, price: edits[r.assetId]!.tradePrice || edits[r.assetId]!.price || '–' }) }}<template v-if="tradeOf(r)?.realized != null"> · {{ t('update.realized') }} {{ formatSigned(tradeOf(r)!.realized) }}</template>
+                    </UBadge>
+                    <UButton icon="i-lucide-x" size="xs" color="neutral" variant="ghost" :aria-label="t('update.clearTrade')" @click="clearTrade(r)" />
+                  </div>
                   <div v-if="errors[r.assetId]" class="text-xs text-error">
                     {{ errors[r.assetId] }}
                   </div>
@@ -293,6 +326,7 @@ const numCls = 'w-28 text-right'
                     <UInput
                       v-model="edit(r.assetId).quantity"
                       inputmode="decimal"
+                      :disabled="!!edit(r.assetId).tradeSide"
                       :placeholder="formatNumber(r.quantity)"
                       :class="numCls"
                       :data-cell="`qty-${flat.indexOf(r)}`"
@@ -322,6 +356,7 @@ const numCls = 'w-28 text-right'
                     <UInput
                       v-model="edit(r.assetId).averageCost"
                       inputmode="decimal"
+                      :disabled="!!edit(r.assetId).tradeSide"
                       :placeholder="formatNumber(r.averageCost)"
                       :class="numCls"
                       :data-cell="`avg-${flat.indexOf(r)}`"
@@ -362,7 +397,17 @@ const numCls = 'w-28 text-right'
                     @keydown.enter.prevent="focusNext('note', flat.indexOf(r))"
                   />
                 </td>
-                <td class="px-1">
+                <td class="whitespace-nowrap px-1">
+                  <UButton
+                    v-if="canTrade(r)"
+                    icon="i-lucide-arrow-left-right"
+                    size="xs"
+                    color="neutral"
+                    variant="ghost"
+                    :aria-label="t('update.tradeBtn')"
+                    :title="t('update.tradeBtn')"
+                    @click="tradeRow = r"
+                  />
                   <UButton
                     :to="`/update/history?asset=${r.assetId}`"
                     icon="i-lucide-history"
@@ -378,6 +423,15 @@ const numCls = 'w-28 text-right'
         </table>
       </div>
     </UCard>
+
+    <TradeDialog
+      :row="tradeRow"
+      :date="date"
+      :initial="tradeRow ? edits[tradeRow.assetId] ?? null : null"
+      :suggestion="tradeRow ? suggestions[tradeRow.assetId]?.price ?? null : null"
+      @confirm="confirmTrade"
+      @cancel="tradeRow = null"
+    />
 
     <!-- Sticky save bar -->
     <div v-if="dirtyRows.length" class="fixed inset-x-0 bottom-14 z-10 px-4 sm:bottom-4">
