@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
+using PortfolioTracker.Application.Common;
 using PortfolioTracker.Application.Common.Exceptions;
 using PortfolioTracker.Application.Common.Interfaces;
 using PortfolioTracker.Domain.Entities;
@@ -13,8 +14,12 @@ public record GridRow(
     decimal? Quantity, decimal? AverageCost, decimal? Price, decimal? MarketValue);
 
 // Fields left null mean "carry forward the latest value", never "clear".
+// Trade* fields are optional: "Buy"/"Sell" with quantity + price (+ fee). The server derives the new
+// quantity / average cost from lots, so Quantity/AverageCost must not be sent together with a trade.
 public record EntryRow(
-    Guid AssetId, decimal? Quantity, decimal? AverageCost, decimal? Price, decimal? MarketValue, string? Note);
+    Guid AssetId, decimal? Quantity, decimal? AverageCost, decimal? Price, decimal? MarketValue, string? Note,
+    string? TradeSide = null, decimal? TradeQuantity = null, decimal? TradePrice = null, decimal? TradeFee = null,
+    List<LotPick>? LotAllocations = null);
 
 public record SaveEntriesRequest(DateOnly Date, List<EntryRow> Rows);
 public record RowResult(Guid AssetId, bool Ok, string? Error, decimal? MarketValue);
@@ -73,6 +78,22 @@ public class SaveEntriesHandler(IApplicationDbContext db, ICurrentUserService cu
             var averageCost = row.AverageCost ?? latest?.AverageCost;
             var price = row.Price ?? latest?.Price;
 
+            Transaction? tradeTxn = null;
+            if (row.TradeSide is not null)
+            {
+                try
+                {
+                    var trade = await PlanTradeAsync(asset, row, latest, date, ct);
+                    quantity = trade.Quantity; averageCost = trade.AverageCost; price = trade.Price;
+                    tradeTxn = trade.Txn;
+                }
+                catch (ValidationException ex)
+                {
+                    results.Add(new RowResult(row.AssetId, false, ex.Message, null));
+                    continue;
+                }
+            }
+
             // An explicit MarketValue wins (deposit/cash assets); else qty x price; else carry forward.
             decimal? marketValue = row.MarketValue
                 ?? (quantity.HasValue && price.HasValue ? quantity.Value * price.Value : latest?.MarketValue);
@@ -101,6 +122,8 @@ public class SaveEntriesHandler(IApplicationDbContext db, ICurrentUserService cu
             pos.MarketValue = marketValue.Value;
             if (row.Note is not null) pos.Note = row.Note;
 
+            if (tradeTxn is not null) db.Transactions.Add(tradeTxn);
+
             var txn = await db.Transactions.FirstOrDefaultAsync(
                 t => t.AssetId == asset.Id && t.TxnDate == date && t.Type == TransactionType.Adjust, ct);
             if (txn is null)
@@ -119,5 +142,62 @@ public class SaveEntriesHandler(IApplicationDbContext db, ICurrentUserService cu
         // One SaveChanges = one DB transaction for all valid rows.
         await db.SaveChangesAsync(ct);
         return new SaveEntriesResponse(results.Count(r => r.Ok), results.Count(r => !r.Ok), results);
+    }
+
+    static readonly HashSet<AssetCategory> NoTrade =
+        [AssetCategory.Deposit, AssetCategory.CashOnHand, AssetCategory.PortCash, AssetCategory.P2PLending, AssetCategory.Lottery];
+
+    record PlannedTrade(decimal Quantity, decimal AverageCost, decimal Price, Transaction Txn);
+
+    // Validates a Buy/Sell and derives the new quantity, lot-based average cost and the trade row (not yet added to the db).
+    async Task<PlannedTrade> PlanTradeAsync(Asset asset, EntryRow row, Position? latest, DateOnly date, CancellationToken ct)
+    {
+        if (NoTrade.Contains(asset.Category)) throw new ValidationException("หมวดนี้ไม่รองรับซื้อ/ขาย ให้กรอกเป็นมูลค่าแทน");
+        if (!Enum.TryParse<TransactionType>(row.TradeSide, true, out var side) || side is not (TransactionType.Buy or TransactionType.Sell))
+            throw new ValidationException("ประเภทรายการต้องเป็น Buy หรือ Sell");
+        if (row.Quantity is not null || row.AverageCost is not null)
+            throw new ValidationException("ไม่ต้องกรอกจำนวน/ต้นทุนเฉลี่ยพร้อมรายการซื้อขาย ระบบคำนวณให้");
+        var qty = row.TradeQuantity ?? 0;
+        if (qty <= 0) throw new ValidationException("จำนวนที่ซื้อ/ขายต้องมากกว่า 0");
+        var price = row.TradePrice ?? row.Price ?? 0;
+        if (price <= 0) throw new ValidationException("กรอกราคาที่ซื้อ/ขาย");
+        var fee = row.TradeFee ?? 0;
+        if (fee < 0) throw new ValidationException("ค่าธรรมเนียมต้องไม่ติดลบ");
+
+        var trades = await db.Transactions
+            .Where(t => t.AssetId == asset.Id && (t.Type == TransactionType.Buy || t.Type == TransactionType.Sell))
+            .ToListAsync(ct);
+        if (trades.Count > 0 && date < trades.Max(t => t.TxnDate))
+            throw new ValidationException("วันที่ต้องไม่ก่อนรายการซื้อขายล่าสุดของสินทรัพย์นี้");
+
+        var lots = LotMath.BuildLots(trades, await db.Positions.Where(p => p.AssetId == asset.Id).ToListAsync(ct));
+        var now = DateTimeOffset.UtcNow;
+        var txn = new Transaction
+        {
+            Id = Guid.CreateVersion7(), PortfolioId = asset.PortfolioId, UserId = asset.UserId, AssetId = asset.Id,
+            TxnDate = date, Type = side, Quantity = qty, Price = price, Fee = fee, Note = row.Note,
+            CreatedAt = now, UpdatedAt = now
+        };
+
+        if (side == TransactionType.Buy)
+        {
+            txn.Amount = qty * price + fee;
+            txn.Meta = JsonSerializer.Serialize(new { source = "manual" });
+            var held = LotMath.Held(lots);
+            var total = held + qty;
+            var avg = (LotMath.AverageCost(lots) * held + txn.Amount) / total;
+            return new PlannedTrade(total, avg, price, txn);
+        }
+
+        var alloc = row.LotAllocations is { Count: > 0 }
+            ? LotMath.AllocateSpecific(lots, row.LotAllocations, qty)
+            : LotMath.AllocateFifo(lots, qty);
+        txn.Amount = qty * price - fee;
+        txn.RealizedGain = LotMath.RealizedGain(qty, price, fee, alloc);
+        txn.Meta = LotMath.SerializeAllocations(alloc);
+        var left = LotMath.Apply(lots, alloc);
+        var remaining = LotMath.Held(left);
+        var avgAfter = remaining > 0 ? LotMath.AverageCost(left) : latest?.AverageCost ?? 0;
+        return new PlannedTrade(remaining, avgAfter, price, txn);
     }
 }

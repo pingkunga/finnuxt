@@ -5,6 +5,7 @@ using PortfolioTracker.Application.Features.Assets;
 using PortfolioTracker.Application.Features.Auth;
 using PortfolioTracker.Application.Features.Dashboard;
 using PortfolioTracker.Application.Features.Import;
+using PortfolioTracker.Application.Features.Lots;
 using PortfolioTracker.Application.Features.Portfolios;
 using PortfolioTracker.Application.Features.Transactions;
 using PortfolioTracker.Application.Features.UpdateEntry;
@@ -26,6 +27,7 @@ public static class DependencyInjection
         s.AddScoped<ListAssetsHandler>().AddScoped<CreateAssetHandler>()
          .AddScoped<UpdateAssetHandler>().AddScoped<DeleteAssetHandler>();
         s.AddScoped<GetGridHandler>().AddScoped<SaveEntriesHandler>();
+        s.AddScoped<GetLotsHandler>();
         s.AddScoped<GetAssetHistoryHandler>().AddScoped<DeleteTransactionHandler>();
         s.AddScoped<GetSummaryHandler>().AddScoped<GetAllocationHandler>()
          .AddScoped<GetHistoryHandler>().AddScoped<GetTopMoversHandler>().AddScoped<GetByPortfolioHandler>();

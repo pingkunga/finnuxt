@@ -8,7 +8,8 @@ namespace PortfolioTracker.Application.Features.Transactions;
 
 public record HistoryEntry(
     Guid TransactionId, DateOnly Date, string Type, decimal Amount, string? Note,
-    decimal? Quantity, decimal? Price, decimal? MarketValue, decimal? Change, decimal? MarketPrice = null);
+    decimal? Quantity, decimal? Price, decimal? MarketValue, decimal? Change, decimal? MarketPrice = null,
+    decimal? Fee = null, decimal? RealizedGain = null, List<LotAllocation>? Lots = null);
 
 public record DeleteTransactionResponse(int LaterEntries);
 
@@ -40,6 +41,14 @@ public class GetAssetHistoryHandler(IApplicationDbContext db)
         var list = new List<HistoryEntry>();
         foreach (var t in txns)
         {
+            if (t.Type is TransactionType.Buy or TransactionType.Sell)
+            {
+                // Trade rows show the trade itself; the same-day Adjust row carries the value snapshot.
+                list.Add(new HistoryEntry(t.Id, t.TxnDate, t.Type.ToString(), t.Amount, t.Note,
+                    t.Quantity, t.Price, null, null, MarketPriceOn(t.TxnDate), t.Fee, t.RealizedGain,
+                    t.Type == TransactionType.Sell ? LotMath.ReadAllocations(t.Meta) : null));
+                continue;
+            }
             positions.TryGetValue(t.TxnDate, out var pos);
             var mv = pos?.MarketValue ?? (t.Type == TransactionType.Adjust ? t.Amount : (decimal?)null);
             list.Add(new HistoryEntry(t.Id, t.TxnDate, t.Type.ToString(), t.Amount, t.Note,
@@ -61,6 +70,13 @@ public class DeleteTransactionHandler(IApplicationDbContext db)
         var later = 0;
         if (t.AssetId is Guid assetId)
         {
+            if (t.Type == TransactionType.Buy)
+            {
+                // A Buy is a lot: refuse while a later Sell has consumed part of it.
+                var sells = await db.Transactions.Where(x => x.AssetId == assetId && x.Type == TransactionType.Sell).ToListAsync(ct);
+                if (sells.Any(s => LotMath.ReadAllocations(s.Meta).Any(a => a.LotTxnId == t.Id)))
+                    throw new ValidationException("ลบรายการซื้อนี้ไม่ได้ เพราะมีรายการขายตัด lot นี้อยู่ ลบรายการขายก่อน");
+            }
             later = await db.Positions.CountAsync(p => p.AssetId == assetId && p.AsOfDate > t.TxnDate, ct);
             if (t.Type == TransactionType.Adjust)
             {

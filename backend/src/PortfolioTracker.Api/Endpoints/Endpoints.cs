@@ -5,6 +5,7 @@ using PortfolioTracker.Application.Features.Import;
 using PortfolioTracker.Application.Features.MarketPrices;
 using PortfolioTracker.Application.Features.Portfolios;
 using PortfolioTracker.Application.Features.Transactions;
+using PortfolioTracker.Application.Features.Lots;
 using PortfolioTracker.Application.Features.UpdateEntry;
 
 namespace PortfolioTracker.Api.Endpoints;
@@ -48,6 +49,7 @@ public static class AssetEndpoints
         g.MapDelete("/{id:guid}", async (Guid id, DeleteAssetHandler h, CancellationToken ct) =>
         { await h.Handle(id, ct); return Results.NoContent(); });
         g.MapGet("/{id:guid}/history", (Guid id, GetAssetHistoryHandler h, CancellationToken ct) => h.Handle(id, ct));
+        g.MapGet("/{id:guid}/lots", (Guid id, GetLotsHandler h, CancellationToken ct) => h.Handle(id, ct));
     }
 }
 
