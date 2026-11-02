@@ -454,10 +454,9 @@ FROM daily;
 -- หมายเหตุ: view นี้เป็นยอดซื้อ gross ต่อปี — การหัก lot ที่ขาย
 -- ไปแล้ว (FIFO) เป็น logic ฝั่ง .NET ตอนทำ Sell ใน Phase ถัดไป
 --
--- Future decision (ก่อนเปิด Sell UI เต็มรูปแบบ): partial redemption
--- ของ RMF/SSF/LTF ต้องมีวิธีผูก Sell txn เข้ากับ "ปีซื้อ" ที่ถูกตัด
--- (FIFO by lot-year) เช่น meta: {"lot_year": 2019} — ยังไม่เพิ่ม column
--- ใหม่ตอนนี้เพราะ Phase 1 (Adjust-first) ไม่แตะ Buy/Sell เลย
+-- Decision (2026-11, FinNuxtV2): Sell txn เก็บการตัด lot ใน meta.allocations
+-- [{lotTxnId, quantity, unitCost}] (lotTxnId=null = ยอดยกมา) — ไม่เพิ่ม column/ตาราง
+-- คำนวณใน .NET: Application/Common/LotMath.cs
 -- ============================================================
 CREATE VIEW v_tax_lots AS
 SELECT

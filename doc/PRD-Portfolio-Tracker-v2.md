@@ -130,7 +130,7 @@ erDiagram
 
 **Tax lots — ไม่มีตารางแยก (derived จาก transactions):** ต้นทุน RMF/SSF/LTF แยกรายปีซื้อ (pattern จาก Excel: *"2017/2023 Cost: 30,500 Avg: 10.9618"*) ได้จาก `GROUP BY ปีของ Buy txn` ต่อ asset ผ่าน view `v_tax_lots` — ตอน import จาก Excel ให้ backfill ประวัติเป็น Buy transaction รายปี (`meta: {"approximate": true}` เพราะไม่รู้วันซื้อจริง) ส่วนปีครบกำหนดคำนวณใน .NET ตามกฎแต่ละประเภท (LTF = ปีซื้อ + 7 ปีปฏิทิน, SSF = วันซื้อ + 10 ปีเต็ม, RMF = อายุ 55 + ถือครบ 5 ปี ซึ่งต้องเพิ่มฟิลด์วันเกิดใน users)
 
-> **Future decision (ก่อนเปิด Sell UI เต็มรูปแบบ):** `v_tax_lots` เป็นยอดซื้อ gross ต่อปี ยังไม่หัก lot ที่ขายไปแล้ว การ redeem บางส่วน (partial sell) ของ RMF/SSF/LTF ต้องมีวิธีผูก Sell txn เข้ากับ "ปีซื้อ" ที่ถูกตัดออก (FIFO by lot-year) เช่น `meta: {"lot_year": 2019}` — ยังไม่ implement ใน Phase 1 เพราะ Adjust-first ไม่แตะ Buy/Sell แต่ต้องออกแบบก่อนเข้า Phase ที่เปิดกรอก Sell จริง
+> **Decision (2026-11, FinNuxtV2):** lot = แถว `Buy` ใน transactions (ไม่มีตารางใหม่). แถว `Sell` เก็บการตัด lot ใน `meta.allocations` = `[{lotTxnId, quantity, unitCost}]` (FIFO อัตโนมัติ หรือผู้ใช้เลือก lot เอง; `lotTxnId = null` = ยอดยกมาก่อนมี Buy). ต้นทุนเฉลี่ยใน position คำนวณจาก lot ที่เหลือ, `RealizedGain` เก็บในแถว Sell. Logic อยู่ที่ `Application/Common/LotMath.cs`; ดู lot ได้ที่ `GET /api/assets/{id}/lots`. ลบ Buy ที่ถูกตัดแล้วไม่ได้จนกว่าจะลบ Sell.
 
 **`price_series` / `price_history`** — instrument master + ราคาปิดย้อนหลัง (shared reference data — ดู §3.7) และ **`backtest_scenarios`** — config ของ backtest ที่ผู้ใช้บันทึกไว้ (user-scoped, ดู F7)
 
