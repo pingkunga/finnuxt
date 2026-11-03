@@ -10,7 +10,7 @@ export interface Summary {
   costBasis: number | null
   unrealizedGainPct: number | null
 }
-export interface AllocationSlice { category: string, value: number, pct: number }
+export interface AllocationSlice { category: string, value: number, pct: number, cost: number }
 export interface PortfolioSlice {
   portfolioId: string
   name: string
@@ -20,8 +20,9 @@ export interface PortfolioSlice {
   cost: number | null
   gain: number | null
   gainPct: number | null
+  chartCost: number
 }
-export interface HistoryPoint { date: string, netWorth: number }
+export interface HistoryPoint { date: string, netWorth: number, costBasis: number }
 export interface Mover { assetId: string, name: string, change: number, changePct: number | null }
 
 export function useDashboard() {

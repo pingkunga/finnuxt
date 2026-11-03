@@ -9,6 +9,10 @@ const history = ref<HistoryPoint[]>([])
 const movers = ref<Mover[]>([])
 const byPortfolio = ref<PortfolioSlice[]>([])
 const error = ref('')
+const barMode = ref<'category' | 'account'>('category')
+const barRows = computed(() => barMode.value === 'category'
+  ? allocation.value.map(s => ({ label: categoryLabel(s.category), cost: s.cost, value: s.value }))
+  : byPortfolio.value.map(p => ({ label: p.name, cost: p.chartCost, value: p.total })))
 
 onMounted(async () => {
   try {
@@ -112,6 +116,28 @@ onMounted(async () => {
         </p>
       </UCard>
     </div>
+
+    <UCard v-if="allocation.length">
+      <template #header>
+        <div class="flex flex-wrap items-center gap-3">
+          <h2 class="font-medium">
+            {{ t('dashboard.costVsValue') }}
+          </h2>
+          <div class="ml-auto flex gap-1">
+            <UButton size="xs" :variant="barMode === 'category' ? 'solid' : 'outline'" @click="barMode = 'category'">
+              {{ t('dashboard.byCategory') }}
+            </UButton>
+            <UButton size="xs" :variant="barMode === 'account' ? 'solid' : 'outline'" @click="barMode = 'account'">
+              {{ t('dashboard.byAccount') }}
+            </UButton>
+          </div>
+        </div>
+      </template>
+      <CostVsValueBar :rows="barRows" />
+      <p class="mt-2 text-xs text-muted">
+        {{ t('dashboard.costNote') }}
+      </p>
+    </UCard>
 
     <UCard v-if="byPortfolio.length">
       <template #header>
