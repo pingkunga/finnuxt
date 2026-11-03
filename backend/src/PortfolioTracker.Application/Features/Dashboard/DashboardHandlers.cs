@@ -8,12 +8,14 @@ public record SummaryResponse(
     decimal NetWorth, DateOnly? AsOf, decimal? ChangeAmount, decimal? ChangePct,
     decimal? UnrealizedGain, decimal? ProjectedAnnualIncome, int StaleAssets, int AssetCount,
     decimal? CostBasis = null, decimal? UnrealizedGainPct = null);
-public record AllocationSlice(string Category, decimal Value, decimal Pct);
+// Cost on chart DTOs follows "cost = market value when no cost basis was recorded" (see NetWorthMath.CostOrValue).
+public record AllocationSlice(string Category, decimal Value, decimal Pct, decimal Cost = 0m);
 public record CategoryAmount(string Category, decimal Value);
 // Cost/Gain/GainPct cover only assets that have a cost basis (quantity x average cost); null when none do.
+// ChartCost covers every asset (uncosted ones count at market value) so it is comparable to Total.
 public record PortfolioSlice(Guid PortfolioId, string Name, decimal Total, decimal Pct, List<CategoryAmount> Categories,
-    decimal? Cost = null, decimal? Gain = null, decimal? GainPct = null);
-public record HistoryPoint(DateOnly Date, decimal NetWorth);
+    decimal? Cost = null, decimal? Gain = null, decimal? GainPct = null, decimal ChartCost = 0m);
+public record HistoryPoint(DateOnly Date, decimal NetWorth, decimal CostBasis = 0m);
 public record Mover(Guid AssetId, string Name, decimal Change, decimal? ChangePct);
 
 // Net worth at a date = sum of each active asset's latest position on or before that date (carry-forward).
@@ -25,6 +27,12 @@ internal static class NetWorthMath
     // Cost basis exists only when both quantity and average cost were recorded.
     public static decimal? CostOf(Position? p) =>
         p is { Quantity: { } q, AverageCost: { } c } ? q * c : null;
+
+    // For charts: assets without a recorded cost count at market value (gain 0), so cost is comparable to net worth.
+    public static decimal CostOrValue(Position? p) => p is null ? 0m : CostOf(p) ?? p.MarketValue;
+
+    public static decimal CostAt(Dictionary<Guid, List<Position>> byAsset, DateOnly date) =>
+        byAsset.Values.Sum(list => CostOrValue(list.LastOrDefault(p => p.AsOfDate <= date)));
 
     public static decimal? PctOf(decimal gain, decimal cost) => cost == 0 ? null : Math.Round(gain / cost * 100, 2);
 
@@ -84,12 +92,16 @@ public class GetAllocationHandler(IApplicationDbContext db)
         var assets = await db.Assets.Where(a => a.IsActive).ToListAsync(ct);
         var byAsset = await NetWorthMath.Load(db, assets.Select(a => a.Id), ct);
         var rows = assets
-            .Select(a => new { a.Category, Value = byAsset.GetValueOrDefault(a.Id)?.LastOrDefault()?.MarketValue ?? 0m })
+            .Select(a =>
+            {
+                var last = byAsset.GetValueOrDefault(a.Id)?.LastOrDefault();
+                return new { a.Category, Value = last?.MarketValue ?? 0m, Cost = NetWorthMath.CostOrValue(last) };
+            })
             .GroupBy(x => x.Category)
-            .Select(g => new { Category = g.Key.ToString(), Value = g.Sum(x => x.Value) })
+            .Select(g => new { Category = g.Key.ToString(), Value = g.Sum(x => x.Value), Cost = g.Sum(x => x.Cost) })
             .Where(x => x.Value > 0).OrderByDescending(x => x.Value).ToList();
         var total = rows.Sum(x => x.Value);
-        return rows.Select(x => new AllocationSlice(x.Category, x.Value, total == 0 ? 0 : Math.Round(x.Value / total * 100, 2))).ToList();
+        return rows.Select(x => new AllocationSlice(x.Category, x.Value, total == 0 ? 0 : Math.Round(x.Value / total * 100, 2), x.Cost)).ToList();
     }
 }
 
@@ -107,7 +119,8 @@ public class GetByPortfolioHandler(IApplicationDbContext db)
             .Select(a =>
             {
                 var last = byAsset.GetValueOrDefault(a.Id)?.LastOrDefault();
-                return new { a.PortfolioId, a.Category, Value = last?.MarketValue ?? 0m, Cost = NetWorthMath.CostOf(last) };
+                return new { a.PortfolioId, a.Category, Value = last?.MarketValue ?? 0m, Cost = NetWorthMath.CostOf(last),
+                    ChartCost = NetWorthMath.CostOrValue(last) };
             })
             .Where(x => x.Value > 0)
             .GroupBy(x => x.PortfolioId)
@@ -115,6 +128,7 @@ public class GetByPortfolioHandler(IApplicationDbContext db)
             {
                 PortfolioId = g.Key,
                 Total = g.Sum(x => x.Value),
+                ChartCost = g.Sum(x => x.ChartCost),
                 Costed = g.Where(x => x.Cost.HasValue).ToList(),
                 Categories = g.GroupBy(x => x.Category)
                     .Select(c => new CategoryAmount(c.Key.ToString(), c.Sum(x => x.Value)))
@@ -134,7 +148,7 @@ public class GetByPortfolioHandler(IApplicationDbContext db)
             }
             return new PortfolioSlice(
                 x.PortfolioId, names.GetValueOrDefault(x.PortfolioId) ?? "", x.Total,
-                grand == 0 ? 0 : Math.Round(x.Total / grand * 100, 2), x.Categories, cost, gain, gainPct);
+                grand == 0 ? 0 : Math.Round(x.Total / grand * 100, 2), x.Categories, cost, gain, gainPct, x.ChartCost);
         }).ToList();
     }
 }
@@ -146,7 +160,7 @@ public class GetHistoryHandler(IApplicationDbContext db)
         var assets = await db.Assets.Where(a => a.IsActive).Select(a => a.Id).ToListAsync(ct);
         var byAsset = await NetWorthMath.Load(db, assets, ct);
         return byAsset.Values.SelectMany(l => l).Select(p => p.AsOfDate).Distinct().OrderBy(d => d)
-            .Select(d => new HistoryPoint(d, NetWorthMath.At(byAsset, d))).ToList();
+            .Select(d => new HistoryPoint(d, NetWorthMath.At(byAsset, d), NetWorthMath.CostAt(byAsset, d))).ToList();
     }
 }
 

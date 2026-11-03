@@ -89,4 +89,33 @@ public class DashboardByPortfolioTests
         var sum = await new GetSummaryHandler(db).Handle(default);
         Assert.Equal((3000m, 500m, 16.67m), (sum.CostBasis, sum.UnrealizedGain, sum.UnrealizedGainPct));
     }
+
+    [Fact]
+    public async Task Chart_cost_counts_uncosted_assets_at_market_value()
+    {
+        var db = TestDb.Create();
+        var pf = new Portfolio { Id = Guid.NewGuid(), Name = "Mixed" };
+        var stock = A(pf.Id, AssetCategory.StockPort);
+        var deposit = A(pf.Id, AssetCategory.Deposit);
+        db.Portfolios.Add(pf);
+        db.Assets.AddRange(stock, deposit);
+        var d1 = new DateOnly(2026, 9, 1);
+        var d2 = new DateOnly(2026, 10, 1);
+        db.Positions.AddRange(
+            P(stock, d1, 3200m, qty: 100m, avgCost: 30m),
+            P(stock, d2, 3500m, qty: 100m, avgCost: 30m),
+            P(deposit, d1, 1000m)); // carried forward to d2
+        await db.SaveChangesAsync();
+
+        var hist = await new GetHistoryHandler(db).Handle(default);
+        Assert.Equal([(4200m, 4000m), (4500m, 4000m)], hist.Select(h => (h.NetWorth, h.CostBasis)));
+
+        var alloc = await new GetAllocationHandler(db).Handle(default);
+        Assert.Equal(3000m, alloc.Single(x => x.Category == "StockPort").Cost);
+        Assert.Equal(1000m, alloc.Single(x => x.Category == "Deposit").Cost);
+
+        var port = (await new GetByPortfolioHandler(db).Handle(default)).Single();
+        Assert.Equal((4500m, 4000m), (port.Total, port.ChartCost));
+        Assert.Equal(3000m, port.Cost); // card semantics unchanged: costed assets only
+    }
 }
