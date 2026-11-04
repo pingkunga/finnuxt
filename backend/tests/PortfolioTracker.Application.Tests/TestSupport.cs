@@ -14,9 +14,14 @@ internal sealed class TestDb(DbContextOptions<TestDb> o) : DbContext(o), IApplic
     public DbSet<Position> Positions => Set<Position>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<PriceHistory> PriceHistory => Set<PriceHistory>();
+    public DbSet<GoldPurchase> GoldPurchases => Set<GoldPurchase>();
 
-    protected override void OnModelCreating(ModelBuilder b) =>
+    protected override void OnModelCreating(ModelBuilder b)
+    {
         b.Entity<PriceHistory>().HasKey(x => new { x.Symbol, x.PriceDate });
+        // Mirror AppDbContext: a gold receipt cascades with its Buy transaction.
+        b.Entity<GoldPurchase>().HasOne<Transaction>().WithMany().HasForeignKey(x => x.TransactionId).OnDelete(DeleteBehavior.Cascade);
+    }
 
     public static TestDb Create() =>
         new(new DbContextOptionsBuilder<TestDb>().UseInMemoryDatabase(Guid.NewGuid().ToString()).Options);
