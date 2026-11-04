@@ -333,6 +333,26 @@ CREATE TABLE backtest_scenarios (
 );
 CREATE INDEX ix_backtest_scenarios_user ON backtest_scenarios(user_id);
 
+-- ---------- gold_purchases (FinNuxtV2, 2026-11) ----------
+-- ใบเสร็จการออมทองรายเดือน: เก็บสิ่งที่ transaction ไม่มี (เงินที่จ่าย, ราคาต่อบาททอง, เลขอ้างอิงออเดอร์)
+-- ตัวเลขการเงินจริง (Position/lot/dashboard) ยังมาจาก Buy transaction ที่ผูกอยู่ (transaction_id)
+-- ลบ transaction -> ใบเสร็จถูกลบตาม (ON DELETE CASCADE); grams = amount_paid / price_per_baht * 15.244
+CREATE TABLE gold_purchases (
+    id             uuid PRIMARY KEY,
+    user_id        uuid NOT NULL,
+    asset_id       uuid NOT NULL REFERENCES assets(id) ON DELETE CASCADE,
+    transaction_id uuid NOT NULL REFERENCES transactions(id) ON DELETE CASCADE,
+    purchase_date  date NOT NULL,
+    amount_paid    numeric(18,2) NOT NULL,
+    price_per_baht numeric(18,2) NOT NULL,
+    grams          numeric(18,4) NOT NULL,
+    external_ref   varchar(100),
+    note           text,
+    created_at     timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX ix_gold_purchases_user_asset_date ON gold_purchases(user_id, asset_id, purchase_date);
+CREATE UNIQUE INDEX ux_gold_purchases_user_ref ON gold_purchases(user_id, external_ref) WHERE external_ref IS NOT NULL;
+
 -- ---------- (ตัดตาราง tax_lots ออก) ----------
 -- Tax lot ของ RMF/SSF/LTF = derived จาก Buy transactions (GROUP BY ปีซื้อ)
 -- ประวัติจาก Excel ("2017/2023 Cost: 30,500 Avg: 10.9618") ให้ import
