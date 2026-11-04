@@ -1,0 +1,83 @@
+using Microsoft.EntityFrameworkCore;
+using PortfolioTracker.Application.Common;
+using PortfolioTracker.Application.Common.Exceptions;
+using PortfolioTracker.Application.Common.Interfaces;
+using PortfolioTracker.Application.Features.Transactions;
+using PortfolioTracker.Application.Features.UpdateEntry;
+using PortfolioTracker.Domain.Entities;
+
+namespace PortfolioTracker.Application.Features.Gold;
+
+public record GoldPurchaseRequest(
+    Guid AssetId, DateOnly Date, decimal AmountPaid, decimal PricePerBaht, string? ExternalRef = null, string? Note = null);
+
+public record GoldPurchaseDto(
+    Guid Id, Guid AssetId, Guid TransactionId, DateOnly Date, decimal AmountPaid, decimal PricePerBaht,
+    decimal Grams, string? ExternalRef, string? Note);
+
+static class GoldMapping
+{
+    public static GoldPurchaseDto ToDto(GoldPurchase p) =>
+        new(p.Id, p.AssetId, p.TransactionId, p.PurchaseDate, p.AmountPaid, p.PricePerBaht, p.Grams, p.ExternalRef, p.Note);
+}
+
+public class AddGoldPurchaseHandler(IApplicationDbContext db, ICurrentUserService current, SaveEntriesHandler save)
+{
+    public async Task<GoldPurchaseDto> Handle(GoldPurchaseRequest req, CancellationToken ct)
+    {
+        if (req.AmountPaid <= 0) throw new ValidationException("จำนวนเงินต้องมากกว่า 0");
+        if (req.PricePerBaht <= 0) throw new ValidationException("ราคาต่อบาททองต้องมากกว่า 0");
+
+        var asset = await db.Assets.FirstOrDefaultAsync(a => a.Id == req.AssetId, ct)
+            ?? throw new NotFoundException("Asset not found.");
+        if (asset.Category != AssetCategory.GoldSaving)
+            throw new ValidationException("สินทรัพย์นี้ไม่ใช่ทองออม (GoldSaving)");
+
+        var extRef = string.IsNullOrWhiteSpace(req.ExternalRef) ? null : req.ExternalRef.Trim();
+        if (extRef is not null && await db.GoldPurchases.AnyAsync(g => g.ExternalRef == extRef, ct))
+            throw new ValidationException("เลขอ้างอิงนี้ถูกบันทึกไว้แล้ว");
+
+        var grams = GoldWeight.GramsFor(req.AmountPaid, req.PricePerBaht);
+        if (grams <= 0) throw new ValidationException("จำนวนเงินน้อยเกินไป");
+
+        // Reuse the Update-Entry trade flow (lots, average cost, position, Adjust snapshot) with the exact amount paid.
+        var row = new EntryRow(asset.Id, null, null, null, null, req.Note,
+            "Buy", grams, req.AmountPaid / grams, 0, null, req.AmountPaid);
+        var (resp, trades) = await save.Stage(new SaveEntriesRequest(req.Date, [row]), ct);
+        var result = resp.Results[0];
+        if (!result.Ok || !trades.TryGetValue(asset.Id, out var txn))
+            throw new ValidationException(result.Error ?? "บันทึกไม่สำเร็จ");
+
+        var purchase = new GoldPurchase
+        {
+            Id = Guid.CreateVersion7(), UserId = current.UserId!.Value, AssetId = asset.Id, TransactionId = txn.Id,
+            PurchaseDate = req.Date, AmountPaid = req.AmountPaid, PricePerBaht = req.PricePerBaht, Grams = grams,
+            ExternalRef = extRef, Note = req.Note, CreatedAt = DateTimeOffset.UtcNow
+        };
+        db.GoldPurchases.Add(purchase);
+        await db.SaveChangesAsync(ct); // trade + position + receipt in one DB transaction
+        return GoldMapping.ToDto(purchase);
+    }
+}
+
+public class ListGoldPurchasesHandler(IApplicationDbContext db)
+{
+    public async Task<List<GoldPurchaseDto>> Handle(Guid? assetId, CancellationToken ct)
+    {
+        var q = db.GoldPurchases.AsQueryable();
+        if (assetId is Guid id) q = q.Where(g => g.AssetId == id);
+        var rows = await q.OrderByDescending(g => g.PurchaseDate).ThenByDescending(g => g.CreatedAt).ToListAsync(ct);
+        return rows.Select(GoldMapping.ToDto).ToList();
+    }
+}
+
+public class DeleteGoldPurchaseHandler(IApplicationDbContext db, DeleteTransactionHandler deleteTxn)
+{
+    // The receipt cascades with its Buy transaction, so deleting the transaction (with its lot checks) is the delete.
+    public async Task<DeleteTransactionResponse> Handle(Guid id, CancellationToken ct)
+    {
+        var p = await db.GoldPurchases.FirstOrDefaultAsync(g => g.Id == id, ct)
+            ?? throw new NotFoundException("Gold purchase not found.");
+        return await deleteTxn.Handle(p.TransactionId, ct);
+    }
+}

@@ -12,6 +12,7 @@ public interface IApplicationDbContext
     DbSet<Position> Positions { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<PriceHistory> PriceHistory { get; }
+    DbSet<GoldPurchase> GoldPurchases { get; }
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }
 

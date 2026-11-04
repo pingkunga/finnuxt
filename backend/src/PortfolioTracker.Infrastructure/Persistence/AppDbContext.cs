@@ -14,6 +14,7 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
     public DbSet<Position> Positions => Set<Position>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<PriceHistory> PriceHistory => Set<PriceHistory>();
+    public DbSet<GoldPurchase> GoldPurchases => Set<GoldPurchase>();
 
     protected override void OnModelCreating(ModelBuilder b)
     {
@@ -88,6 +89,20 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
             e.HasOne<Asset>().WithMany().HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Cascade);
         });
 
+        b.Entity<GoldPurchase>(e =>
+        {
+            e.ToTable("gold_purchases");
+            e.Property(x => x.AmountPaid).HasPrecision(18, 2);
+            e.Property(x => x.PricePerBaht).HasPrecision(18, 2);
+            e.Property(x => x.Grams).HasPrecision(18, 4);
+            e.Property(x => x.ExternalRef).HasMaxLength(100);
+            e.HasIndex(x => new { x.UserId, x.AssetId, x.PurchaseDate });
+            e.HasIndex(x => new { x.UserId, x.ExternalRef }).IsUnique().HasFilter("external_ref IS NOT NULL");
+            e.HasOne<Asset>().WithMany().HasForeignKey(x => x.AssetId).OnDelete(DeleteBehavior.Cascade);
+            // Receipt follows its Buy transaction: deleting the transaction (history screen) removes the receipt too.
+            e.HasOne<Transaction>().WithMany().HasForeignKey(x => x.TransactionId).OnDelete(DeleteBehavior.Cascade);
+        });
+
         // User-scoped filters MUST live here and reference the context's own
         // currentUserService field: EF re-evaluates it per request only as a
         // member access on the DbContext instance (see AGENTS.md, 2026-07-29 leak).
@@ -95,5 +110,6 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
         b.Entity<Asset>().HasQueryFilter(x => x.UserId == currentUserService.UserId);
         b.Entity<Transaction>().HasQueryFilter(x => x.UserId == currentUserService.UserId);
         b.Entity<Position>().HasQueryFilter(x => x.UserId == currentUserService.UserId);
+        b.Entity<GoldPurchase>().HasQueryFilter(x => x.UserId == currentUserService.UserId);
     }
 }

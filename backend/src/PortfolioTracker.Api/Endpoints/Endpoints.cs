@@ -1,6 +1,7 @@
 using PortfolioTracker.Application.Features.Assets;
 using PortfolioTracker.Application.Features.Auth;
 using PortfolioTracker.Application.Features.Dashboard;
+using PortfolioTracker.Application.Features.Gold;
 using PortfolioTracker.Application.Features.Import;
 using PortfolioTracker.Application.Features.MarketPrices;
 using PortfolioTracker.Application.Features.Portfolios;
@@ -70,6 +71,18 @@ public static class UpdateEntryEndpoints
         var g = app.MapGroup("/api/update-entry").RequireAuthorization();
         g.MapGet("", (bool? includeInactive, GetGridHandler h, CancellationToken ct) => h.Handle(includeInactive ?? false, ct));
         g.MapPost("", (SaveEntriesRequest r, SaveEntriesHandler h, CancellationToken ct) => h.Handle(r, ct));
+    }
+}
+
+public static class GoldEndpoints
+{
+    public static void MapGoldEndpoints(this IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/gold").RequireAuthorization();
+        g.MapGet("/purchases", (Guid? assetId, ListGoldPurchasesHandler h, CancellationToken ct) => h.Handle(assetId, ct));
+        g.MapPost("/purchases", async (GoldPurchaseRequest r, AddGoldPurchaseHandler h, CancellationToken ct) =>
+            Results.Created("/api/gold/purchases", await h.Handle(r, ct)));
+        g.MapDelete("/purchases/{id:guid}", (Guid id, DeleteGoldPurchaseHandler h, CancellationToken ct) => h.Handle(id, ct));
     }
 }
 

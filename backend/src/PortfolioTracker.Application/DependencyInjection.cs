@@ -4,6 +4,7 @@ using PortfolioTracker.Application.Features.MarketPrices;
 using PortfolioTracker.Application.Features.Assets;
 using PortfolioTracker.Application.Features.Auth;
 using PortfolioTracker.Application.Features.Dashboard;
+using PortfolioTracker.Application.Features.Gold;
 using PortfolioTracker.Application.Features.Import;
 using PortfolioTracker.Application.Features.Lots;
 using PortfolioTracker.Application.Features.Portfolios;
@@ -28,6 +29,7 @@ public static class DependencyInjection
          .AddScoped<UpdateAssetHandler>().AddScoped<DeleteAssetHandler>();
         s.AddScoped<GetGridHandler>().AddScoped<SaveEntriesHandler>();
         s.AddScoped<GetLotsHandler>();
+        s.AddScoped<AddGoldPurchaseHandler>().AddScoped<ListGoldPurchasesHandler>().AddScoped<DeleteGoldPurchaseHandler>();
         s.AddScoped<GetAssetHistoryHandler>().AddScoped<DeleteTransactionHandler>();
         s.AddScoped<GetSummaryHandler>().AddScoped<GetAllocationHandler>()
          .AddScoped<GetHistoryHandler>().AddScoped<GetTopMoversHandler>().AddScoped<GetByPortfolioHandler>();

@@ -90,6 +90,77 @@ namespace PortfolioTracker.Infrastructure.Persistence.Migrations
                     b.ToTable("assets", (string)null);
                 });
 
+            modelBuilder.Entity("PortfolioTracker.Domain.Entities.GoldPurchase", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid")
+                        .HasColumnName("id");
+
+                    b.Property<decimal>("AmountPaid")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("amount_paid");
+
+                    b.Property<Guid>("AssetId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("asset_id");
+
+                    b.Property<DateTimeOffset>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("ExternalRef")
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)")
+                        .HasColumnName("external_ref");
+
+                    b.Property<decimal>("Grams")
+                        .HasPrecision(18, 4)
+                        .HasColumnType("numeric(18,4)")
+                        .HasColumnName("grams");
+
+                    b.Property<string>("Note")
+                        .HasColumnType("text")
+                        .HasColumnName("note");
+
+                    b.Property<decimal>("PricePerBaht")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("price_per_baht");
+
+                    b.Property<DateOnly>("PurchaseDate")
+                        .HasColumnType("date")
+                        .HasColumnName("purchase_date");
+
+                    b.Property<Guid>("TransactionId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("transaction_id");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("uuid")
+                        .HasColumnName("user_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_gold_purchases");
+
+                    b.HasIndex("AssetId")
+                        .HasDatabaseName("ix_gold_purchases_asset_id");
+
+                    b.HasIndex("TransactionId")
+                        .HasDatabaseName("ix_gold_purchases_transaction_id");
+
+                    b.HasIndex("UserId", "ExternalRef")
+                        .IsUnique()
+                        .HasDatabaseName("ix_gold_purchases_user_id_external_ref")
+                        .HasFilter("external_ref IS NOT NULL");
+
+                    b.HasIndex("UserId", "AssetId", "PurchaseDate")
+                        .HasDatabaseName("ix_gold_purchases_user_id_asset_id_purchase_date");
+
+                    b.ToTable("gold_purchases", (string)null);
+                });
+
             modelBuilder.Entity("PortfolioTracker.Domain.Entities.Portfolio", b =>
                 {
                     b.Property<Guid>("Id")
@@ -407,6 +478,23 @@ namespace PortfolioTracker.Infrastructure.Persistence.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired()
                         .HasConstraintName("fk_assets_portfolios_portfolio_id");
+                });
+
+            modelBuilder.Entity("PortfolioTracker.Domain.Entities.GoldPurchase", b =>
+                {
+                    b.HasOne("PortfolioTracker.Domain.Entities.Asset", null)
+                        .WithMany()
+                        .HasForeignKey("AssetId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_gold_purchases_assets_asset_id");
+
+                    b.HasOne("PortfolioTracker.Domain.Entities.Transaction", null)
+                        .WithMany()
+                        .HasForeignKey("TransactionId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired()
+                        .HasConstraintName("fk_gold_purchases_transactions_transaction_id");
                 });
 
             modelBuilder.Entity("PortfolioTracker.Domain.Entities.Portfolio", b =>

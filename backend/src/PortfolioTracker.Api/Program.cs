@@ -53,6 +53,7 @@ app.MapPortfolioEndpoints();
 app.MapAssetEndpoints();
 app.MapUpdateEntryEndpoints();
 app.MapPriceHistoryEndpoints();
+app.MapGoldEndpoints();
 app.MapTransactionEndpoints();
 app.MapDashboardEndpoints();
 app.MapImportEndpoints();
