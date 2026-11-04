@@ -19,7 +19,7 @@ public record GridRow(
 public record EntryRow(
     Guid AssetId, decimal? Quantity, decimal? AverageCost, decimal? Price, decimal? MarketValue, string? Note,
     string? TradeSide = null, decimal? TradeQuantity = null, decimal? TradePrice = null, decimal? TradeFee = null,
-    List<LotPick>? LotAllocations = null);
+    List<LotPick>? LotAllocations = null, decimal? TradeAmount = null);
 
 public record SaveEntriesRequest(DateOnly Date, List<EntryRow> Rows);
 public record RowResult(Guid AssetId, bool Ok, string? Error, decimal? MarketValue);
@@ -55,6 +55,17 @@ public class SaveEntriesHandler(IApplicationDbContext db, ICurrentUserService cu
 {
     public async Task<SaveEntriesResponse> Handle(SaveEntriesRequest req, CancellationToken ct)
     {
+        var (response, _) = await Stage(req, ct);
+        // One SaveChanges = one DB transaction for all valid rows.
+        await db.SaveChangesAsync(ct);
+        return response;
+    }
+
+    // Plans and tracks every row in the db context without saving, so a caller can attach more entities
+    // (e.g. a gold receipt) to the same SaveChanges. Also returns the Buy/Sell transaction created per asset.
+    public async Task<(SaveEntriesResponse Response, Dictionary<Guid, Transaction> Trades)> Stage(SaveEntriesRequest req, CancellationToken ct)
+    {
+        var trades = new Dictionary<Guid, Transaction>();
         if (req.Rows is null || req.Rows.Count == 0) throw new ValidationException("ไม่มีรายการที่จะบันทึก");
         var userId = current.UserId!.Value;
         var date = req.Date;
@@ -86,6 +97,7 @@ public class SaveEntriesHandler(IApplicationDbContext db, ICurrentUserService cu
                     var trade = await PlanTradeAsync(asset, row, latest, date, ct);
                     quantity = trade.Quantity; averageCost = trade.AverageCost; price = trade.Price;
                     tradeTxn = trade.Txn;
+                    trades[asset.Id] = trade.Txn;
                 }
                 catch (ValidationException ex)
                 {
@@ -139,9 +151,7 @@ public class SaveEntriesHandler(IApplicationDbContext db, ICurrentUserService cu
             results.Add(new RowResult(row.AssetId, true, null, marketValue));
         }
 
-        // One SaveChanges = one DB transaction for all valid rows.
-        await db.SaveChangesAsync(ct);
-        return new SaveEntriesResponse(results.Count(r => r.Ok), results.Count(r => !r.Ok), results);
+        return (new SaveEntriesResponse(results.Count(r => r.Ok), results.Count(r => !r.Ok), results), trades);
     }
 
     static readonly HashSet<AssetCategory> NoTrade =
@@ -179,9 +189,11 @@ public class SaveEntriesHandler(IApplicationDbContext db, ICurrentUserService cu
             CreatedAt = now, UpdatedAt = now
         };
 
+        if (row.TradeAmount is <= 0) throw new ValidationException("จำนวนเงินต้องมากกว่า 0");
         if (side == TransactionType.Buy)
         {
-            txn.Amount = qty * price + fee;
+            // An explicit TradeAmount (e.g. a gold-savings receipt) wins over qty x price + fee.
+            txn.Amount = row.TradeAmount ?? qty * price + fee;
             txn.Meta = JsonSerializer.Serialize(new { source = "manual" });
             var held = LotMath.Held(lots);
             var total = held + qty;
