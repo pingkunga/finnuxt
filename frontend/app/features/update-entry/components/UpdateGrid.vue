@@ -57,6 +57,7 @@ const edit = (id: string) => edits[id]!
 
 // ---- Buy / Sell (lots): staged from the dialog, saved with everything else ----
 const tradeRow = ref<GridRow | null>(null)
+const goldRow = ref<GridRow | null>(null)
 const hasTrade = (r: GridRow) => !!edits[r.assetId]?.tradeSide && parseNum(edits[r.assetId]!.tradeQty) != null
 const tradeOf = (r: GridRow) => tradePreview(r, edits[r.assetId])
 
@@ -409,6 +410,16 @@ const numCls = 'w-28 text-right'
                     @click="tradeRow = r"
                   />
                   <UButton
+                    v-if="r.category === 'GoldSaving'"
+                    icon="i-lucide-coins"
+                    size="xs"
+                    color="warning"
+                    variant="ghost"
+                    :aria-label="t('gold.button')"
+                    :title="t('gold.button')"
+                    @click="goldRow = r"
+                  />
+                  <UButton
                     :to="`/update/history?asset=${r.assetId}`"
                     icon="i-lucide-history"
                     size="xs"
@@ -432,6 +443,8 @@ const numCls = 'w-28 text-right'
       @confirm="confirmTrade"
       @cancel="tradeRow = null"
     />
+
+    <GoldDialog :row="goldRow" :date="date" @changed="load" @close="goldRow = null" />
 
     <!-- Sticky save bar -->
     <div v-if="dirtyRows.length" class="fixed inset-x-0 bottom-14 z-10 px-4 sm:bottom-4">
