@@ -29,7 +29,7 @@ public static class DependencyInjection
          .AddScoped<UpdateAssetHandler>().AddScoped<DeleteAssetHandler>();
         s.AddScoped<GetGridHandler>().AddScoped<SaveEntriesHandler>();
         s.AddScoped<GetLotsHandler>();
-        s.AddScoped<AddGoldPurchaseHandler>().AddScoped<ListGoldPurchasesHandler>().AddScoped<DeleteGoldPurchaseHandler>();
+        s.AddScoped<AddGoldPurchaseHandler>().AddScoped<ListGoldPurchasesHandler>().AddScoped<DeleteGoldPurchaseHandler>().AddScoped<GetGoldSummaryHandler>();
         s.AddScoped<GetAssetHistoryHandler>().AddScoped<DeleteTransactionHandler>();
         s.AddScoped<GetSummaryHandler>().AddScoped<GetAllocationHandler>()
          .AddScoped<GetHistoryHandler>().AddScoped<GetTopMoversHandler>().AddScoped<GetByPortfolioHandler>();

@@ -81,3 +81,35 @@ public class DeleteGoldPurchaseHandler(IApplicationDbContext db, DeleteTransacti
         return await deleteTxn.Handle(p.TransactionId, ct);
     }
 }
+
+public record GoldSummaryDto(
+    decimal TotalPaid, decimal TotalGrams, decimal? AvgPricePerBaht, decimal? MarketPricePerBaht,
+    decimal? MarketValue, decimal? Gain, decimal? GainPct, int Count);
+
+public class GetGoldSummaryHandler(IApplicationDbContext db)
+{
+    // Receipt-based totals (purchases only; an opening balance entered via the Update grid is not included).
+    public async Task<GoldSummaryDto> Handle(Guid? assetId, CancellationToken ct)
+    {
+        var q = db.GoldPurchases.AsQueryable();
+        if (assetId is Guid id) q = q.Where(g => g.AssetId == id);
+        var rows = await q.Select(g => new { g.AssetId, g.AmountPaid, g.Grams }).ToListAsync(ct);
+        var paid = rows.Sum(r => r.AmountPaid);
+        var grams = rows.Sum(r => r.Grams);
+        if (grams <= 0) return new(paid, grams, null, null, null, null, null, rows.Count);
+
+        var ids = rows.Select(r => r.AssetId).Distinct().ToList();
+        var positions = await db.Positions.Where(p => ids.Contains(p.AssetId)).OrderByDescending(p => p.AsOfDate).ToListAsync(ct);
+        var latestPrice = positions.GroupBy(p => p.AssetId).ToDictionary(g => g.Key, g => g.First().Price);
+
+        decimal? market = null;
+        if (rows.All(r => latestPrice.GetValueOrDefault(r.AssetId) is > 0))
+            market = rows.Sum(r => r.Grams * latestPrice[r.AssetId]!.Value);
+
+        var avg = Math.Round(paid / grams * GoldWeight.GramsPerBaht, 2);
+        decimal? marketBaht = market is null ? null : Math.Round(market.Value / grams * GoldWeight.GramsPerBaht, 2);
+        decimal? gain = market is null ? null : Math.Round(market.Value - paid, 2);
+        decimal? pct = gain is null || paid == 0 ? null : Math.Round(gain.Value / paid * 100, 2);
+        return new(paid, grams, avg, marketBaht, market is null ? null : Math.Round(market.Value, 2), gain, pct, rows.Count);
+    }
+}
