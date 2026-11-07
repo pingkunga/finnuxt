@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import type { GridRow } from '../composables/useUpdateEntry'
 import type { GoldPurchase, GoldSummary } from '../composables/useGold'
-import { gramsFor } from '../composables/useGold'
+import { gramsFor, pricePerGram } from '../composables/useGold'
 
 // Gold-savings purchases for one row. Unlike Buy/Sell these save immediately (the receipt + Buy transaction are written together).
 const props = defineProps<{ row: GridRow | null, date: string }>()
 const emit = defineEmits<{ changed: [], close: [] }>()
 
-const { loadPurchases, loadSummary, addPurchase, deletePurchase } = useGold()
+const { loadPurchases, loadSummary, addPurchase, updatePurchase, deletePurchase } = useGold()
+const { save: saveEntries } = useUpdateEntry()
 const { t } = useI18n()
 const toast = useToast()
 
@@ -20,6 +21,9 @@ const date = ref(props.date)
 const amount = ref<number | undefined>(3500)
 const price = ref<number | undefined>()
 const orderRef = ref('')
+const editingId = ref<string | null>(null)
+const marketPrice = ref<number | undefined>()
+const savingMarket = ref(false)
 
 const grams = computed(() => gramsFor(amount.value ?? 0, price.value ?? 0))
 const valid = computed(() => (amount.value ?? 0) > 0 && (price.value ?? 0) > 0 && grams.value > 0)
@@ -30,6 +34,7 @@ async function refresh() {
     const [p, s] = await Promise.all([loadPurchases(props.row.assetId), loadSummary(props.row.assetId)])
     purchases.value = p
     summary.value = s
+    marketPrice.value = s.marketPricePerBaht ?? undefined
   } catch (e) {
     toast.add({ title: (e as Error).message, color: 'error' })
   }
@@ -40,29 +45,69 @@ watch(() => props.row, (r) => {
   date.value = props.date
   price.value = undefined
   orderRef.value = ''
+  editingId.value = null
+  amount.value = 3500
+  marketPrice.value = undefined
   pending.value = null
   purchases.value = []
   summary.value = null
   refresh()
 }, { immediate: true })
 
+function startEdit(p: GoldPurchase) {
+  editingId.value = p.id
+  date.value = p.date
+  amount.value = p.amountPaid
+  price.value = p.pricePerBaht
+  orderRef.value = p.externalRef ?? ''
+}
+
+function cancelEdit() {
+  editingId.value = null
+  date.value = props.date
+  amount.value = 3500
+  price.value = undefined
+  orderRef.value = ''
+}
+
 async function submit() {
   if (!props.row || !valid.value) return
   busy.value = true
   try {
-    await addPurchase({
+    const body = {
       assetId: props.row.assetId, date: date.value, amountPaid: amount.value!, pricePerBaht: price.value!,
       externalRef: orderRef.value.trim() || undefined
-    })
-    toast.add({ title: t('gold.added'), color: 'success' })
-    price.value = undefined
-    orderRef.value = ''
+    }
+    if (editingId.value) await updatePurchase(editingId.value, body)
+    else await addPurchase(body)
+    toast.add({ title: t(editingId.value ? 'gold.updated' : 'gold.added'), color: 'success' })
+    cancelEdit()
     await refresh()
     emit('changed')
   } catch (e) {
     toast.add({ title: (e as Error).message, color: 'error' })
   } finally {
     busy.value = false
+  }
+}
+
+async function saveMarketPrice() {
+  if (!props.row || !(marketPrice.value && marketPrice.value > 0)) return
+  savingMarket.value = true
+  try {
+    const res = await saveEntries(props.date, [{
+      assetId: props.row.assetId, quantity: null, averageCost: null, price: pricePerGram(marketPrice.value),
+      marketValue: null, note: null
+    }])
+    const failed = res.results?.find(r => !r.ok)
+    if (failed) throw new Error(failed.error ?? t('gold.marketFailed'))
+    toast.add({ title: t('gold.marketSaved'), color: 'success' })
+    await refresh()
+    emit('changed')
+  } catch (e) {
+    toast.add({ title: (e as Error).message, color: 'error' })
+  } finally {
+    savingMarket.value = false
   }
 }
 
@@ -128,9 +173,18 @@ async function confirmDelete() {
           </div>
         </div>
 
+        <form class="flex items-end gap-2" @submit.prevent="saveMarketPrice">
+          <UFormField :label="t('gold.marketPriceInput')" class="flex-1">
+            <UInput v-model.number="marketPrice" type="number" min="0" step="0.01" inputmode="decimal" class="w-full" />
+          </UFormField>
+          <UButton type="submit" color="neutral" variant="outline" icon="i-lucide-save" :loading="savingMarket" :disabled="!(marketPrice && marketPrice > 0)">
+            {{ t('gold.saveMarket') }}
+          </UButton>
+        </form>
+
         <form class="grid gap-3 sm:grid-cols-2" @submit.prevent="submit">
           <UFormField :label="t('gold.date')">
-            <UInput v-model="date" type="date" class="w-full" />
+            <UInput v-model="date" type="date" class="w-full" :disabled="!!editingId" />
           </UFormField>
           <UFormField :label="t('gold.amount')">
             <UInput v-model.number="amount" type="number" min="0" step="0.01" inputmode="decimal" class="w-full" />
@@ -144,9 +198,14 @@ async function confirmDelete() {
           <p class="text-sm text-muted sm:self-center">
             {{ t('gold.preview') }}: <strong class="tabular-nums text-default">{{ formatNumber(grams) }} {{ t('gold.gram') }}</strong>
           </p>
-          <UButton type="submit" icon="i-lucide-plus" :loading="busy" :disabled="!valid" class="justify-center">
-            {{ t('gold.add') }}
-          </UButton>
+          <div class="flex gap-2">
+            <UButton type="submit" :icon="editingId ? 'i-lucide-check' : 'i-lucide-plus'" :loading="busy" :disabled="!valid" class="flex-1 justify-center">
+              {{ editingId ? t('gold.save') : t('gold.add') }}
+            </UButton>
+            <UButton v-if="editingId" type="button" color="neutral" variant="ghost" @click="cancelEdit">
+              {{ t('common.cancel') }}
+            </UButton>
+          </div>
         </form>
 
         <div v-if="purchases.length" class="max-h-64 overflow-auto rounded-lg border border-default">
@@ -165,7 +224,7 @@ async function confirmDelete() {
                 <th class="px-3 py-2 text-right">
                   {{ t('gold.gramCol') }}
                 </th>
-                <th class="w-10" />
+                <th class="w-20" />
               </tr>
             </thead>
             <tbody>
@@ -185,7 +244,8 @@ async function confirmDelete() {
                 <td class="px-3 py-1.5 text-right tabular-nums">
                   {{ formatNumber(p.grams) }}
                 </td>
-                <td class="px-1">
+                <td class="whitespace-nowrap px-1">
+                  <UButton icon="i-lucide-pencil" size="xs" color="neutral" variant="ghost" :aria-label="t('gold.edit')" @click="startEdit(p)" />
                   <UButton icon="i-lucide-trash-2" size="xs" color="error" variant="ghost" :aria-label="t('common.delete')" @click="pending = p" />
                 </td>
               </tr>

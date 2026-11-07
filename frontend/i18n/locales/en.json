@@ -182,6 +182,13 @@
     "clearTrade": "Clear trade"
   },
   "gold": {
+    "updated": "Purchase updated",
+    "save": "Save changes",
+    "edit": "Edit",
+    "marketPriceInput": "Today's gold price (per baht-weight)",
+    "saveMarket": "Save price",
+    "marketSaved": "Market price saved",
+    "marketFailed": "Could not save the price",
     "button": "Gold purchase",
     "title": "Gold purchase — {asset}",
     "subtitle": "Weight is computed from the amount paid and the price per baht-weight. Saved immediately.",
