@@ -82,6 +82,49 @@ public class DeleteGoldPurchaseHandler(IApplicationDbContext db, DeleteTransacti
     }
 }
 
+public class UpdateGoldPurchaseHandler(
+    IApplicationDbContext db, AddGoldPurchaseHandler add, DeleteTransactionHandler deleteTxn)
+{
+    // A receipt is the Buy lot's mirror, so an edit is "replace the lot": validate everything that could fail
+    // first, then delete the old Buy and add the corrected one on the same date (asset + date are not editable —
+    // the position/Adjust of that day is simply overwritten, so no stale rows are left behind).
+    public async Task<GoldPurchaseDto> Handle(Guid id, GoldPurchaseRequest req, CancellationToken ct)
+    {
+        var old = await db.GoldPurchases.FirstOrDefaultAsync(g => g.Id == id, ct)
+            ?? throw new NotFoundException("Gold purchase not found.");
+
+        if (req.AmountPaid <= 0) throw new ValidationException("จำนวนเงินต้องมากกว่า 0");
+        if (req.PricePerBaht <= 0) throw new ValidationException("ราคาต่อบาททองต้องมากกว่า 0");
+        if (GoldWeight.GramsFor(req.AmountPaid, req.PricePerBaht) <= 0) throw new ValidationException("จำนวนเงินน้อยเกินไป");
+
+        var extRef = string.IsNullOrWhiteSpace(req.ExternalRef) ? null : req.ExternalRef.Trim();
+        if (extRef is not null && await db.GoldPurchases.AnyAsync(g => g.ExternalRef == extRef && g.Id != id, ct))
+            throw new ValidationException("เลขอ้างอิงนี้ถูกบันทึกไว้แล้ว");
+
+        // Re-adding is refused when a later Buy/Sell exists (trade-date order), and deleting is refused when a Sell
+        // consumed this lot — check both up front so a failed edit never leaves the lot deleted.
+        var laterTrade = await db.Transactions.AnyAsync(t => t.AssetId == old.AssetId && t.Id != old.TransactionId
+            && (t.Type == TransactionType.Buy || t.Type == TransactionType.Sell) && t.TxnDate > old.PurchaseDate, ct);
+        if (laterTrade) throw new ValidationException("แก้ไขได้เฉพาะรายการซื้อล่าสุดของสินทรัพย์นี้");
+
+        var restore = new GoldPurchaseRequest(old.AssetId, old.PurchaseDate, old.AmountPaid, old.PricePerBaht, old.ExternalRef, old.Note);
+        await deleteTxn.Handle(old.TransactionId, ct);
+        // Deleting a Buy leaves that day's position behind; with no trade left it would be re-read as an opening
+        // balance and double-count the lot. The re-add below rewrites the day's position from scratch.
+        var stale = await db.Positions.FirstOrDefaultAsync(p => p.AssetId == old.AssetId && p.AsOfDate == old.PurchaseDate, ct);
+        if (stale is not null) { db.Positions.Remove(stale); await db.SaveChangesAsync(ct); }
+        try
+        {
+            return await add.Handle(new GoldPurchaseRequest(old.AssetId, old.PurchaseDate, req.AmountPaid, req.PricePerBaht, extRef, req.Note), ct);
+        }
+        catch
+        {
+            await add.Handle(restore, CancellationToken.None); // best effort: put the original lot back
+            throw;
+        }
+    }
+}
+
 public record GoldSummaryDto(
     decimal TotalPaid, decimal TotalGrams, decimal? AvgPricePerBaht, decimal? MarketPricePerBaht,
     decimal? MarketValue, decimal? Gain, decimal? GainPct, int Count);

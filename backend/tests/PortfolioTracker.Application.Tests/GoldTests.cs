@@ -93,6 +93,50 @@ public class GoldTests
         Assert.Equal(1, await db.GoldPurchases.CountAsync());
     }
 
+    static UpdateGoldPurchaseHandler Updater(TestDb db, AddGoldPurchaseHandler add) => new(db, add, new DeleteTransactionHandler(db));
+
+    [Fact]
+    public async Task Update_replaces_lot_price_and_recomputes_position()
+    {
+        var (db, a, add) = await Setup();
+        var d = new DateOnly(2026, 10, 2);
+        var dto = await add.Handle(Req(a, d, 3500, 66370, "OB1"), CancellationToken.None);
+
+        var upd = await Updater(db, add).Handle(dto.Id, Req(a, d, 3500, 67000, "OB1"), CancellationToken.None);
+
+        Assert.Equal(GoldWeight.GramsFor(3500, 67000), upd.Grams);
+        Assert.Equal(67000m, upd.PricePerBaht);
+        Assert.Single(await db.GoldPurchases.ToListAsync());
+        Assert.Single(await db.Transactions.Where(t => t.Type == TransactionType.Buy).ToListAsync());
+        var pos = await db.Positions.SingleAsync();
+        Assert.Equal(upd.Grams, pos.Quantity); // not doubled
+    }
+
+    [Fact]
+    public async Task Update_with_duplicate_ref_of_another_lot_is_rejected_and_keeps_original()
+    {
+        var (db, a, add) = await Setup();
+        await add.Handle(Req(a, new DateOnly(2026, 9, 2), 3500, 68000, "OB1"), CancellationToken.None);
+        var second = await add.Handle(Req(a, new DateOnly(2026, 10, 2), 3500, 66370, "OB2"), CancellationToken.None);
+
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            Updater(db, add).Handle(second.Id, Req(a, new DateOnly(2026, 10, 2), 3500, 66370, "OB1"), CancellationToken.None));
+        Assert.Equal(2, await db.GoldPurchases.CountAsync());
+    }
+
+    [Fact]
+    public async Task Update_of_non_latest_lot_is_rejected_and_keeps_it()
+    {
+        var (db, a, add) = await Setup();
+        var first = await add.Handle(Req(a, new DateOnly(2026, 9, 2), 3500, 68000), CancellationToken.None);
+        await add.Handle(Req(a, new DateOnly(2026, 10, 2), 3500, 66370), CancellationToken.None);
+
+        await Assert.ThrowsAsync<ValidationException>(() =>
+            Updater(db, add).Handle(first.Id, Req(a, new DateOnly(2026, 9, 2), 3500, 69000), CancellationToken.None));
+        Assert.Equal(2, await db.GoldPurchases.CountAsync());
+        Assert.Equal(2, await db.Transactions.CountAsync(t => t.Type == TransactionType.Buy));
+    }
+
     [Fact]
     public async Task Delete_removes_receipt_and_buy_transaction()
     {

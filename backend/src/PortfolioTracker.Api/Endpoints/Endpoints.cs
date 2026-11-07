@@ -82,6 +82,7 @@ public static class GoldEndpoints
         g.MapGet("/purchases", (Guid? assetId, ListGoldPurchasesHandler h, CancellationToken ct) => h.Handle(assetId, ct));
         g.MapPost("/purchases", async (GoldPurchaseRequest r, AddGoldPurchaseHandler h, CancellationToken ct) =>
             Results.Created("/api/gold/purchases", await h.Handle(r, ct)));
+        g.MapPut("/purchases/{id:guid}", (Guid id, GoldPurchaseRequest r, UpdateGoldPurchaseHandler h, CancellationToken ct) => h.Handle(id, r, ct));
         g.MapDelete("/purchases/{id:guid}", (Guid id, DeleteGoldPurchaseHandler h, CancellationToken ct) => h.Handle(id, ct));
         g.MapGet("/summary", (Guid? assetId, GetGoldSummaryHandler h, CancellationToken ct) => h.Handle(assetId, ct));
     }
