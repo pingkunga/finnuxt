@@ -84,7 +84,7 @@ User
 
 **แนวคิดหลัก: Transaction เป็นต้นทาง, Position เป็นผลลัพธ์ตามวันที่**
 - ทุกการเปลี่ยนแปลง (ซื้อ/ขาย/ฝาก/adjust) เป็น transaction ลงวันที่
-- Transaction สุดท้ายของวันจะถูกสรุปเป็น position row ของ (asset, วันนั้น): จำนวน, ต้นทุนเฉลี่ย, ราคา, มูลค่า
+- Transaction สุดท้ายของวันจะถูกสรุปเป็น position row ของ (asset, วันนั้น): จำนวน, ต้นทุนรวม, ราคา, มูลค่า
 - **สถานะปัจจุบัน = position ล่าสุดของแต่ละ asset** — ไม่มีตาราง state แยก ไม่มีตาราง snapshot แยก positions ตารางเดียวทำหน้าที่ทั้งสองอย่าง
 - Sparse + carry-forward: วันไหนไม่มี event ก็ไม่มี row, Net Worth ณ วันใดๆ = Σ position ล่าสุดของแต่ละ asset ≤ วันนั้น
 
@@ -126,11 +126,13 @@ erDiagram
 
 **`dividend_events`** — ประกาศปันผล/ดอกเบี้ยสำหรับ auto-generate: Id, AssetId, **UserId** (denormalized), XdDate, PayDate, AmountPerUnit, TaxRatePct (default 10 — ดอกเบี้ยเงินฝากใช้ 15), CashAssetId (บัญชีเงินสดที่เงินเข้า), Status (`Pending` / `Generated` / `Skipped`)
 
-**`positions`** — ผลสรุป ณ วันที่สนใจ: Id, AssetId, **UserId** (denormalized), AsOfDate, Quantity, AverageCost, Price, MarketValue (ฟิลด์บังคับเดียว), Note — `UNIQUE (AssetId, AsOfDate)` อัปเดตซ้ำวันเดียวกัน = UPSERT ทับ
+**`positions`** — ผลสรุป ณ วันที่สนใจ: Id, AssetId, **UserId** (denormalized), AsOfDate, Quantity, TotalCost (ต้นทุนรวมที่ใช้จริง เป็นบาท, 18,2), AverageCost (ต้นทุนเฉลี่ยต่อหน่วยที่ใช้จริง, 18,6 — เก็บคู่กับ TotalCost; ผู้ใช้พิมพ์ได้ทั้งต้นทุนรวมหรือเฉลี่ย อีกค่าคำนวณตามจำนวน), CalcTotalCost (ค่าที่ระบบคำนวณเอง = โหมด **Auto**: trade = จาก lot, แก้จำนวนอย่างเดียว = ปรับตามสัดส่วน, ต่อจากค่า Auto ของแถวก่อนหน้า, import = เท่า TotalCost), ManualTotalCost (ค่าที่ผู้ใช้ปรับเอง = โหมด **Manual** จำไว้แม้สลับกลับ Auto), IsCostManual (true → TotalCost = ManualTotalCost และแสดงป้าย "ปรับเอง"; ค่า Manual ไหลต่อเป็นฐานของแถวถัดไป; ปุ่ม Auto/Manual ในหน้า Update สลับไป-กลับได้โดยไม่เสียค่าที่ปรับไว้; trade ใหม่รีเซ็ตเป็น Auto โดยคิดต่อจากต้นทุนที่ใช้จริง), Price, MarketValue (ฟิลด์บังคับเดียว), Note — `UNIQUE (AssetId, AsOfDate)` อัปเดตซ้ำวันเดียวกัน = UPSERT ทับ
 
 **Tax lots — ไม่มีตารางแยก (derived จาก transactions):** ต้นทุน RMF/SSF/LTF แยกรายปีซื้อ (pattern จาก Excel: *"2017/2023 Cost: 30,500 Avg: 10.9618"*) ได้จาก `GROUP BY ปีของ Buy txn` ต่อ asset ผ่าน view `v_tax_lots` — ตอน import จาก Excel ให้ backfill ประวัติเป็น Buy transaction รายปี (`meta: {"approximate": true}` เพราะไม่รู้วันซื้อจริง) ส่วนปีครบกำหนดคำนวณใน .NET ตามกฎแต่ละประเภท (LTF = ปีซื้อ + 7 ปีปฏิทิน, SSF = วันซื้อ + 10 ปีเต็ม, RMF = อายุ 55 + ถือครบ 5 ปี ซึ่งต้องเพิ่มฟิลด์วันเกิดใน users)
 
-> **Decision (2026-11, FinNuxtV2):** lot = แถว `Buy` ใน transactions (ไม่มีตารางใหม่). แถว `Sell` เก็บการตัด lot ใน `meta.allocations` = `[{lotTxnId, quantity, unitCost}]` (FIFO อัตโนมัติ หรือผู้ใช้เลือก lot เอง; `lotTxnId = null` = ยอดยกมาก่อนมี Buy). ต้นทุนเฉลี่ยใน position คำนวณจาก lot ที่เหลือ, `RealizedGain` เก็บในแถว Sell. Logic อยู่ที่ `Application/Common/LotMath.cs`; ดู lot ได้ที่ `GET /api/assets/{id}/lots`. ลบ Buy ที่ถูกตัดแล้วไม่ได้จนกว่าจะลบ Sell.
+> **Decision (2026-11, FinNuxtV2):** lot = แถว `Buy` ใน transactions (ไม่มีตารางใหม่). แถว `Sell` เก็บการตัด lot ใน `meta.allocations` = `[{lotTxnId, quantity, unitCost}]` (FIFO อัตโนมัติ หรือผู้ใช้เลือก lot เอง; `lotTxnId = null` = ยอดยกมาก่อนมี Buy). ต้นทุนรวม (TotalCost) ใน position คำนวณจาก lot ที่เหลือ, `RealizedGain` เก็บในแถว Sell. Logic อยู่ที่ `Application/Common/LotMath.cs`; ดู lot ได้ที่ `GET /api/assets/{id}/lots`. ลบ Buy ที่ถูกตัดแล้วไม่ได้จนกว่าจะลบ Sell.
+
+> **Decision (2026-12, FinNuxtV2) — ตัด/เพิ่มเงินสดอัตโนมัติ:** Buy/Sell (และใบซื้อออมทอง) เลือกบัญชีเงินสด/เงินฝาก (`PortCash`/`Deposit`/`CashOnHand`) ได้ — ระบบเขียน txn คู่ `Withdraw` (ซื้อ = qty×price+fee / ยอดจ่ายจริง) หรือ `Deposit` (ขาย = qty×price−fee) บนบัญชีนั้นใน `TransferGroupId` เดียวกับ Buy/Sell แล้วปรับ `MarketValue` ของ position วันนั้น. ยอดติดลบ = บันทึกได้แต่เตือน. ลบ Buy/Sell หรือขาเงินสดอย่างใดอย่างหนึ่ง = ลบทั้งคู่และคืนยอดวันนั้น (position วันหลังไม่ recalculate — กฎเดียวกับด้านบน). ถ้าไม่เลือกบัญชี พฤติกรรมเดิม (ผู้ใช้ Adjust เงินเอง).
 
 **`price_series` / `price_history`** — instrument master + ราคาปิดย้อนหลัง (shared reference data — ดู §3.7) และ **`backtest_scenarios`** — config ของ backtest ที่ผู้ใช้บันทึกไว้ (user-scoped, ดู F7)
 
@@ -139,15 +141,15 @@ erDiagram
 ### 3.3 Flow: Transaction → Position
 
 - **Phase 1 (Adjust-first):** ผู้ใช้แก้ตัวเลข asset ตรงๆ ผ่าน UI (จำนวน/ต้นทุน/ราคา/มูลค่า) → ระบบเขียน transaction type `Adjust` **1 แถวต่อการบันทึกครั้งนั้น** โดยเก็บ**ทุก**ฟิลด์ที่เปลี่ยนไว้ใน `Meta.changes` (เช่น แก้ Quantity กับ Price พร้อมกัน = 1 txn ไม่ใช่ 2), `Amount` = MarketValue ใหม่หลังปรับ แล้ว UPSERT position ของวันนั้น — ได้ audit trail ตั้งแต่วันแรกโดยผู้ใช้ไม่ต้องรู้จักคำว่า transaction
-- **Phase ถัดไป (Transaction-driven):** กรอก Buy/Sell → ระบบคำนวณ Quantity/AverageCost ใหม่ (weighted average, fee รวมเข้าต้นทุน), คำนวณ RealizedGain ตอนขาย, แล้วบันทึกเป็น position ของวันนั้นเช่นเดิม — ข้อมูล Adjust เก่าอยู่ร่วมตารางเดียวกัน ไม่ต้อง migrate
+- **Phase ถัดไป (Transaction-driven):** กรอก Buy/Sell → ระบบคำนวณ Quantity/TotalCost ใหม่ (fee รวมเข้าต้นทุน), คำนวณ RealizedGain ตอนขาย, แล้วบันทึกเป็น position ของวันนั้นเช่นเดิม — ข้อมูล Adjust เก่าอยู่ร่วมตารางเดียวกัน ไม่ต้อง migrate
 - ทั้งสอง path ต้องจบใน DB transaction เดียวกัน (insert txn + upsert position เป็น atomic)
 - Dividend/Interest ที่บันทึกจริง ใช้เทียบกับ Projected Yield ว่า passive income เข้าตามคาดไหม
 
-**Partial Adjust — carry-forward rule:** ผู้ใช้ไม่จำเป็นต้องกรอกครบทุกฟิลด์ต่อครั้ง (เช่น แก้แค่ Price อย่างเดียว) แต่ `positions` มี 4 ฟิลด์ที่สัมพันธ์กัน (`Quantity`, `AverageCost`, `Price`, `MarketValue`) ดังนั้นก่อน UPSERT ระบบต้อง**ดึงฟิลด์ที่ไม่ได้แก้จาก position ล่าสุดของ asset นั้นมา carry-forward ก่อนคำนวณ `MarketValue` ใหม่** — ห้าม insert ฟิลด์ที่ผู้ใช้ไม่ได้แก้เป็น NULL
+**Partial Adjust — carry-forward rule:** ผู้ใช้ไม่จำเป็นต้องกรอกครบทุกฟิลด์ต่อครั้ง (เช่น แก้แค่ Price อย่างเดียว) แต่ `positions` มี 4 ฟิลด์ที่สัมพันธ์กัน (`Quantity`, `TotalCost`, `Price`, `MarketValue`) ดังนั้นก่อน UPSERT ระบบต้อง**ดึงฟิลด์ที่ไม่ได้แก้จาก position ล่าสุดของ asset นั้นมา carry-forward ก่อนคำนวณ `MarketValue` ใหม่** — ห้าม insert ฟิลด์ที่ผู้ใช้ไม่ได้แก้เป็น NULL
 
 **External cash flow tagging (จำเป็นสำหรับ F7 — ตัดสินใจ 2026-09-17, แก้ไข 2026-09-17 รอบ 2a):** Adjust เพียงอย่างเดียวบอกไม่ได้ว่ามูลค่าที่เปลี่ยนไปเป็น "ผลตอบแทน" หรือ "เงินใหม่ที่เติมเข้ามา/ถอนออก" (เช่น เงินฝาก 100,000 → 110,000 อาจเป็นดอกเบี้ยหรือโอนเงินเข้าก็ได้) แต่ TWR/XIRR ของพอร์ตจริง (F7a) และ counterfactual (F7c) ต้องรู้ external cash flow รายเดือน ดังนั้นหน้า Update Entry มีช่อง optional **"เงินเข้า/ออก (external)"** ต่อแถว — ถ้ากรอก ระบบเขียน txn `Deposit` (บวก) หรือ `Withdraw` (ลบ) เพิ่มอีก 1 แถวคู่กับ `Adjust` ของการบันทึกนั้น ใน DB transaction เดียวกัน (`Amount` ของ Deposit/Withdraw = เงินที่เข้า/ออกจริง, ไม่แตะ position เพิ่ม เพราะ Adjust สะท้อนมูลค่าใหม่อยู่แล้ว) — จับคู่กันด้วย `(AssetId, TxnDate)` เดียวกัน **ไม่ใช่ `TransferGroupId`** เพราะ `TransferGroupId` สงวนไว้สำหรับเหตุการณ์สองด้านแท้ๆ (ปันผลของ F6 = `Dividend` + `Deposit`, โอนเงินระหว่างพอร์ต) ซึ่งเป็น**ผลตอบแทนหรือการย้ายเงินภายใน ไม่ใช่เงินใหม่จากภายนอก** — ถ้า F7a นับทุก `Deposit` เป็น contribution จะนับปันผลของ F6 ซ้ำเป็นเงินใหม่ทันทีที่ F6 เปิดใช้งาน ดังนั้นนิยาม "เงินเข้า-ออกจากภายนอก" ของ F7 คือ `Type IN (Deposit, Withdraw) AND TransferGroupId IS NULL` เท่านั้น (query ตรงจาก `transactions`, ไม่ใช่ผ่าน `v_cumulative_contributions` ซึ่งยังนับทุก `Deposit` รวมกันแบบเดิม — caveat เรื่อง Buy+Deposit และ F6-Deposit นับซ้ำใน view นั้นยังเป็น future decision ที่ยังไม่แก้ เพราะ F6 ยังไม่มีอยู่จริง) — ไม่กรอกช่องนี้ (ส่ง `null`) = **ไม่แตะรายการที่เคย tag ไว้ของวันนั้น** (ไม่ใช่ "ลบทิ้ง" — เพราะ cash flow ไม่ใช่ฟิลด์ carry-forward แบบ Quantity/Price ที่ค่า `null` แปลว่า "ไม่เปลี่ยน" ได้อย่างปลอดภัย แต่เป็นเหตุการณ์ครั้งเดียว ถ้าตีความ `null` เป็น "ลบ" การกด บันทึกทั้งหมด ซ้ำของวันเดิมโดยไม่พิมพ์ช่องนี้ใหม่จะลบเงินที่เพิ่ง tag ไปโดยไม่ตั้งใจ) ต้องการลบรายการที่ tag ผิดให้ลบผ่าน `DELETE /api/transactions/{id}` ที่หน้า History โดยตรง ข้อมูลที่ import จาก Excel หรือบันทึกก่อนมีช่องนี้ถือว่า contribution "ไม่ทราบ" F7a/F7c ต้องแสดง banner "ข้อมูลเงินเข้า-ออกไม่ครบก่อนวันที่ X"
 
-**ข้อจำกัด: การแก้ไขย้อนหลังไม่ cascade** เพราะ position แต่ละวันเป็นค่าที่ "บันทึกลง" ตรงๆ ไม่ได้ derive จาก replay transaction ทั้งหมดของ asset นั้นใหม่ทุกครั้ง การแก้ไข/ลบ Adjust หรือ Buy/Sell ของวันที่ย้อนหลัง**ไม่ทำให้ position ของวันหลังจากนั้น recalculate อัตโนมัติ** — สำหรับ Adjust-first ผลกระทบต่ำ (แต่ละวันเป็นค่าที่กรอกอิสระ) แต่สำหรับ Transaction-driven ที่ต้อง carry AverageCost ต่อกัน การแก้ Buy ย้อนหลังจะทำให้ position วันหลังๆ ผิดแบบไม่มีสัญญาณเตือน → UI ต้องเตือนผู้ใช้ทุกครั้งที่แก้ไข/ลบ transaction ที่ไม่ใช่ของวันล่าสุด ("การแก้ไขนี้จะไม่กระทบ position ที่บันทึกไปแล้วหลังจากวันนี้ กรุณารีวิวเอง")
+**ข้อจำกัด: การแก้ไขย้อนหลังไม่ cascade** เพราะ position แต่ละวันเป็นค่าที่ "บันทึกลง" ตรงๆ ไม่ได้ derive จาก replay transaction ทั้งหมดของ asset นั้นใหม่ทุกครั้ง การแก้ไข/ลบ Adjust หรือ Buy/Sell ของวันที่ย้อนหลัง**ไม่ทำให้ position ของวันหลังจากนั้น recalculate อัตโนมัติ** — สำหรับ Adjust-first ผลกระทบต่ำ (แต่ละวันเป็นค่าที่กรอกอิสระ) แต่สำหรับ Transaction-driven ที่ต้อง carry TotalCost ต่อกัน การแก้ Buy ย้อนหลังจะทำให้ position วันหลังๆ ผิดแบบไม่มีสัญญาณเตือน → UI ต้องเตือนผู้ใช้ทุกครั้งที่แก้ไข/ลบ transaction ที่ไม่ใช่ของวันล่าสุด ("การแก้ไขนี้จะไม่กระทบ position ที่บันทึกไปแล้วหลังจากวันนี้ กรุณารีวิวเอง")
 
 **หมายเหตุ: `transactions` ไม่ใช่ append-only แบบเข้มงวด** — `PATCH`/`DELETE /api/transactions/{id}` (§6) แก้/ลบแถวเดิมตรงๆ (bump `UpdatedAt`) ไม่ได้สร้าง compensating entry ใหม่ ดังนั้น audit trail ที่ได้คือ "รู้ว่าแถวไหนเคยถูกแก้" ไม่ใช่ "เห็นค่าทุกเวอร์ชันที่เคยแก้" — ถ้าต้องการ full edit history ในอนาคตต้องเพิ่ม audit table แยก
 
@@ -162,7 +164,7 @@ erDiagram
 
 Excel มี logic เฉพาะ: เงินสะสม (บาท) → น้ำหนักทองสะสม (กรัม) → ต้นทุนเฉลี่ย/หน่วย → เทียบราคาตลาดวันนี้
 
-โมเดลด้วย `assets` ปกติได้: Unit = `Gram`, position ล่าสุดมี Quantity = 213.5498, AverageCost = ต้นทุนเฉลี่ยต่อหน่วย, Price = ราคาทองตลาด แต่หน้าจอ UI ต้องมี **Gold Widget เฉพาะ** ที่แสดง: เงินสะสมรวม, น้ำหนักรวม, ราคาเฉลี่ย vs ราคาตลาด, กำไรส่วนต่าง (ทั้ง บาท และ %)
+โมเดลด้วย `assets` ปกติได้: Unit = `Gram`, position ล่าสุดมี Quantity = 213.5498, TotalCost = ต้นทุนรวม (บาท), Price = ราคาทองตลาด แต่หน้าจอ UI ต้องมี **Gold Widget เฉพาะ** ที่แสดง: เงินสะสมรวม, น้ำหนักรวม, ราคาเฉลี่ย vs ราคาตลาด, กำไรส่วนต่าง (ทั้ง บาท และ %)
 
 ### 3.6 Performance note (ไม่ต้องทำตอนนี้)
 
@@ -199,7 +201,7 @@ Excel มี logic เฉพาะ: เงินสะสม (บาท) → น
 1. Preview step (`POST /api/import/excel/preview`) — แสดง column mapping ที่ตรวจจับได้ให้ผู้ใช้ยืนยัน/แก้ก่อน commit จริง แยกจาก endpoint commit (`POST /api/import/excel`)
 2. สร้าง `Portfolio` + `Asset` master data จากหัวคอลัมน์ก่อน 1 รอบ — ต้องมี asset-mapping step สำหรับบัญชี/สินทรัพย์ที่เคยปิดหรือเปลี่ยนชื่อระหว่างทาง (เช่น IFEC/ITD) ไม่ให้สร้างซ้ำ
 3. ต่อ 1 snapshot รายเดือนต่อ asset → เขียน `Adjust` txn (`meta: {"changes": {...ฟิลด์ที่ import}, "source": "excel_import", "approximate": true}`) + UPSERT `positions` ของวันนั้น
-4. RMF/SSF/LTF cost basis รายปี → backfill เป็น `Buy` txn รายปี **เรียงตามลำดับเวลาเก่า→ใหม่เท่านั้น** (จำเป็นเพราะ `AverageCost` เป็น weighted-average ที่คำนวณสะสมทีละ step ถ้า import สลับลำดับปี ต้นทุนเฉลี่ยจะผิด)
+4. RMF/SSF/LTF cost basis รายปี → backfill เป็น `Buy` txn รายปี **เรียงตามลำดับเวลาเก่า→ใหม่เท่านั้น** (จำเป็นเพราะ `TotalCost` ถูกคำนวณสะสมทีละ step ถ้า import สลับลำดับปี ต้นทุนเฉลี่ยจะผิด)
 5. ใช้ date-normalization convention เดียวกันทั้งระบบ: เก็บวันที่ที่จดไว้จริงจาก Excel ตรงๆ ไม่ปัดเป็นสิ้นเดือน (Excel เดิมจด "~28 ของเดือน" ไม่ตรงกันทุกเดือน)
 6. UPSERT บน `(asset_id, as_of_date)` ทำให้ import script รันซ้ำได้โดยไม่ซ้ำข้อมูล (idempotent)
 
@@ -259,7 +261,7 @@ Excel มี logic เฉพาะ: เงินสะสม (บาท) → น
 |---|---|
 | Asset Market Value | `Quantity × Price` (หรือกรอกมูลค่ารวมตรงๆ สำหรับ Deposit/Cash) |
 | Net Worth | Σ position ล่าสุดของทุก asset ที่ IsActive (carry-forward) |
-| Unrealized G/L | `MarketValue − (Quantity × AverageCost)` และ % |
+| Unrealized G/L | `MarketValue − TotalCost` และ % |
 | Change | `Position(t) − Position(t−1)` — เทียบกับ position ก่อนหน้า ไม่ว่าห่างกันกี่วัน |
 | เปลี่ยนแปลงเดือนนี้ (Metric Card) | Net Worth ล่าสุด (จาก `v_current_positions`) `−` Net Worth แบบ carry-forward ณ **วันสุดท้ายของเดือนก่อนหน้า** (จาก `v_portfolio_timeline`) — pin จุดอ้างอิงนี้ตายตัว ไม่ตีความ "เดือนนี้" แบบอื่น เพราะข้อมูลเป็น sparse + carry-forward |
 | Projected Passive Income | Σ `MarketValue × YieldRatePct` |
