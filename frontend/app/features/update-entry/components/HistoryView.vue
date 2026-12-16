@@ -13,7 +13,7 @@ const loading = ref(false)
 const pending = ref<HistoryEntry | null>(null)
 
 const typeLabel = (type: string) =>
-  type === 'Buy' ? t('history.typeBuy') : type === 'Sell' ? t('history.typeSell') : type === 'Adjust' ? t('history.typeAdjust') : type
+  type === 'Buy' ? t('history.typeBuy') : type === 'Sell' ? t('history.typeSell') : type === 'Adjust' ? t('history.typeAdjust') : type === 'Withdraw' ? t('history.typeWithdraw') : type === 'Deposit' ? t('history.typeDeposit') : type
 
 const items = computed(() => assets.value.map(a => ({ value: a.assetId, label: `${a.portfolioName} · ${a.assetName}` })))
 

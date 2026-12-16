@@ -105,7 +105,7 @@ async function commit() {
         </template>
         <p class="text-sm">
           {{ t('import.format') }} <code>date, account, asset, value</code>
-          ({{ t('import.optional') }} <code>category, quantity, price, average_cost</code>)
+          ({{ t('import.optional') }} <code>category, quantity, price, total_cost</code>)
         </p>
         <p class="mt-1 text-sm text-muted">
           {{ t('import.formatHint') }}

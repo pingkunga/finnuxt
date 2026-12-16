@@ -10,6 +10,8 @@ export interface GoldPurchase {
   grams: number
   externalRef: string | null
   note: string | null
+  cashAssetId?: string | null
+  warnings?: string[] | null
 }
 
 export interface GoldSummary {
@@ -30,6 +32,7 @@ export interface GoldPurchaseBody {
   pricePerBaht: number
   externalRef?: string
   note?: string
+  cashAssetId?: string | null
 }
 
 // Same formula as backend GoldWeight.GramsFor (4 dp, half away from zero).

@@ -7,6 +7,7 @@ const props = defineProps<{
   date: string
   initial: TradeDraft | null
   suggestion: number | null
+  cashRows: GridRow[]
 }>()
 const emit = defineEmits<{ confirm: [draft: TradeDraft], cancel: [] }>()
 
@@ -14,7 +15,7 @@ const { loadLots } = useUpdateEntry()
 const { t } = useI18n()
 const toast = useToast()
 
-const draft = reactive<TradeDraft>({ tradeSide: 'Buy', tradeQty: '', tradePrice: '', tradeFee: '', picks: {}, price: '' })
+const draft = reactive<TradeDraft>({ tradeSide: 'Buy', tradeQty: '', tradePrice: '', tradeFee: '', cashAssetId: '', picks: {}, price: '' })
 const loading = ref(false)
 
 watch(() => props.row, async (r) => {
@@ -25,6 +26,8 @@ watch(() => props.row, async (r) => {
     tradeQty: i?.tradeQty ?? '',
     tradePrice: i?.tradePrice ?? '',
     tradeFee: i?.tradeFee ?? '',
+    // Reopening a draft keeps its choice (even "none"); a fresh trade defaults to the portfolio's PortCash.
+    cashAssetId: i?.tradeSide ? i.cashAssetId : defaultCashId(r, props.cashRows),
     picks: { ...(i?.picks ?? {}) },
     price: i?.price ?? ''
   })
@@ -37,6 +40,17 @@ watch(() => props.row, async (r) => {
 const preview = computed(() => props.row ? tradePreview(props.row, draft) : null)
 const lots = computed(() => props.row ? (lotsByAsset[props.row.assetId]?.lots ?? []).filter(l => l.remaining > 0) : [])
 const isSell = computed(() => draft.tradeSide === 'Sell')
+// Cash balance after settling: Buy pays qty x price + fee, Sell receives qty x price - fee.
+const cashAfter = computed(() => {
+  const cash = props.cashRows.find(c => c.assetId === draft.cashAssetId)
+  const qty = parseNum(draft.tradeQty)
+  const price = parseNum(draft.tradePrice) ?? parseNum(draft.price)
+  if (!cash || !qty || qty <= 0 || !price || price <= 0) return null
+  const gross = qty * price
+  const fee = parseNum(draft.tradeFee) ?? 0
+  const before = cash.marketValue ?? 0
+  return { name: cash.assetName, before, after: before + (isSell.value ? gross - fee : -(gross + fee)) }
+})
 const canConfirm = computed(() => !!preview.value && !preview.value.error)
 
 const fifoQty = (key: string) => preview.value && !preview.value.manual
@@ -110,6 +124,11 @@ function confirm() {
         >
           {{ t('update.usePrice', { price: formatNumber(suggestion) }) }}
         </button>
+
+        <CashAccountSelect v-model="draft.cashAssetId" :cash-rows="cashRows" />
+        <p v-if="cashAfter" class="-mt-2 text-xs tabular-nums" :class="cashAfter.after < 0 ? 'text-error' : 'text-muted'">
+          {{ t('update.cashAfter', { name: cashAfter.name, before: formatBaht(cashAfter.before), after: formatBaht(cashAfter.after) }) }}<template v-if="cashAfter.after < 0"> · {{ t('update.cashNegative') }}</template>
+        </p>
 
         <div v-if="loading" class="text-sm text-muted">
           {{ t('update.loadingLots') }}

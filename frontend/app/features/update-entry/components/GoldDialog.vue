@@ -4,7 +4,7 @@ import type { GoldPurchase, GoldSummary } from '../composables/useGold'
 import { gramsFor, pricePerGram } from '../composables/useGold'
 
 // Gold-savings purchases for one row. Unlike Buy/Sell these save immediately (the receipt + Buy transaction are written together).
-const props = defineProps<{ row: GridRow | null, date: string }>()
+const props = defineProps<{ row: GridRow | null, date: string, cashRows: GridRow[] }>()
 const emit = defineEmits<{ changed: [], close: [] }>()
 
 const { loadPurchases, loadSummary, addPurchase, updatePurchase, deletePurchase } = useGold()
@@ -21,6 +21,7 @@ const date = ref(props.date)
 const amount = ref<number | undefined>(3500)
 const price = ref<number | undefined>()
 const orderRef = ref('')
+const cashAssetId = ref('')
 const editingId = ref<string | null>(null)
 const marketPrice = ref<number | undefined>()
 const savingMarket = ref(false)
@@ -45,6 +46,7 @@ watch(() => props.row, (r) => {
   date.value = props.date
   price.value = undefined
   orderRef.value = ''
+  cashAssetId.value = defaultCashId(r, props.cashRows)
   editingId.value = null
   amount.value = 3500
   marketPrice.value = undefined
@@ -60,6 +62,7 @@ function startEdit(p: GoldPurchase) {
   amount.value = p.amountPaid
   price.value = p.pricePerBaht
   orderRef.value = p.externalRef ?? ''
+  cashAssetId.value = p.cashAssetId ?? ''
 }
 
 function cancelEdit() {
@@ -68,6 +71,7 @@ function cancelEdit() {
   amount.value = 3500
   price.value = undefined
   orderRef.value = ''
+  cashAssetId.value = props.row ? defaultCashId(props.row, props.cashRows) : ''
 }
 
 async function submit() {
@@ -76,10 +80,11 @@ async function submit() {
   try {
     const body = {
       assetId: props.row.assetId, date: date.value, amountPaid: amount.value!, pricePerBaht: price.value!,
-      externalRef: orderRef.value.trim() || undefined
+      externalRef: orderRef.value.trim() || undefined,
+      cashAssetId: cashAssetId.value || null
     }
-    if (editingId.value) await updatePurchase(editingId.value, body)
-    else await addPurchase(body)
+    const saved = editingId.value ? await updatePurchase(editingId.value, body) : await addPurchase(body)
+    for (const w of saved.warnings ?? []) toast.add({ title: w, color: 'warning' })
     toast.add({ title: t(editingId.value ? 'gold.updated' : 'gold.added'), color: 'success' })
     cancelEdit()
     await refresh()
@@ -96,7 +101,7 @@ async function saveMarketPrice() {
   savingMarket.value = true
   try {
     const res = await saveEntries(props.date, [{
-      assetId: props.row.assetId, quantity: null, averageCost: null, price: pricePerGram(marketPrice.value),
+      assetId: props.row.assetId, quantity: null, totalCost: null, price: pricePerGram(marketPrice.value),
       marketValue: null, note: null
     }])
     const failed = res.results?.find(r => !r.ok)
@@ -195,6 +200,9 @@ async function confirmDelete() {
           <UFormField :label="t('gold.ref')">
             <UInput v-model="orderRef" class="w-full" />
           </UFormField>
+          <div class="sm:col-span-2">
+            <CashAccountSelect v-model="cashAssetId" :cash-rows="cashRows" />
+          </div>
           <p class="text-sm text-muted sm:self-center">
             {{ t('gold.preview') }}: <strong class="tabular-nums text-default">{{ formatNumber(grams) }} {{ t('gold.gram') }}</strong>
           </p>

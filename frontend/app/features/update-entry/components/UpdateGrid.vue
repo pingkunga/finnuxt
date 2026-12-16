@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { GridRow, RowEdit, SuggestedPrice, TradeDraft } from '../composables/useUpdateEntry'
+import { costModeOf } from '../composables/useUpdateEntry'
 
 const { loadGrid, save, syncPrices, suggestPrices } = useUpdateEntry()
 const { t } = useI18n()
@@ -65,12 +66,21 @@ function confirmTrade(d: TradeDraft) {
   const r = tradeRow.value
   if (!r) return
   const e = edit(r.assetId)
-  Object.assign(e, { tradeSide: d.tradeSide, tradeQty: d.tradeQty, tradePrice: d.tradePrice, tradeFee: d.tradeFee, picks: d.picks, quantity: '', averageCost: '' })
+  Object.assign(e, { tradeSide: d.tradeSide, tradeQty: d.tradeQty, tradePrice: d.tradePrice, tradeFee: d.tradeFee, cashAssetId: d.cashAssetId, picks: d.picks, quantity: '', totalCost: '', averageCost: '', costMode: '' })
   tradeRow.value = null
 }
 
 function clearTrade(r: GridRow) {
-  Object.assign(edit(r.assetId), { tradeSide: '', tradeQty: '', tradePrice: '', tradeFee: '', picks: {} })
+  Object.assign(edit(r.assetId), { tradeSide: '', tradeQty: '', tradePrice: '', tradeFee: '', cashAssetId: '', picks: {} })
+}
+
+// Auto <-> Manual. Typed cost values count as Manual; switching drops them. Only a change from the stored mode is sent.
+function toggleCostMode(r: GridRow) {
+  const e = edit(r.assetId)
+  const target = costModeOf(r, e) === 'manual' ? 'auto' : 'manual'
+  e.totalCost = ''
+  e.averageCost = ''
+  e.costMode = target === (r.isCostManual ? 'manual' : 'auto') ? '' : target
 }
 
 // Group by account, oldest-updated first inside each group (stale rows float up).
@@ -108,6 +118,7 @@ const groups = computed(() => {
   })
 })
 
+const cashRows = computed(() => rows.value.filter(isCashAccount))
 const flat = computed(() => groups.value.flatMap(g => g.rows))
 const dirtyRows = computed(() => rows.value.filter(r => isDirty(edits[r.assetId])))
 
@@ -163,9 +174,12 @@ async function submit() {
         tradePrice: trade ? parseNum(e.tradePrice) : null,
         tradeFee: trade ? parseNum(e.tradeFee) : null,
         lotAllocations: picks.length ? picks : null,
+        cashAssetId: trade ? e.cashAssetId || null : null,
         assetId: r.assetId,
         quantity: trade ? null : parseNum(e.quantity),
+        totalCost: trade ? null : parseNum(e.totalCost),
         averageCost: trade ? null : parseNum(e.averageCost),
+        costMode: trade ? null : e.costMode || null,
         price: parseNum(e.price),
         marketValue: parseNum(e.marketValue),
         note: e.note.trim() || null
@@ -179,6 +193,7 @@ async function submit() {
       title: res.failed ? t('update.savedPartial', { saved: res.saved, failed: res.failed }) : t('update.savedAll', { n: res.saved }),
       color: res.failed ? 'warning' : 'success'
     })
+    for (const w of res.warnings ?? []) toast.add({ title: w, color: 'warning' })
     // Fire and forget: a slow or failing Yahoo call must never affect saving.
     const savedIds = res.results.filter(r => r.ok).map(r => r.assetId)
     if (savedIds.length) syncPrices(savedIds).catch(() => {})
@@ -194,7 +209,8 @@ onBeforeRouteLeave(() => {
   if (dirtyRows.value.length && !window.confirm(t('update.leaveConfirm'))) return false
 })
 
-const numCls = 'w-28 text-right'
+// Narrower inputs in advanced mode so qty/price/cost fit without a horizontal scrollbar.
+const numCls = computed(() => advanced.value ? 'w-24 text-right' : 'w-28 text-right')
 </script>
 
 <template>
@@ -232,13 +248,13 @@ const numCls = 'w-28 text-right'
 
     <UCard v-else :ui="{ body: 'p-0 sm:p-0' }">
       <div class="overflow-x-auto">
-        <table class="w-full min-w-[820px] text-sm">
+        <table class="w-full text-sm" :class="advanced ? 'min-w-[900px] [&_td]:!px-2 [&_th]:!px-2' : 'min-w-[820px]'">
           <thead class="border-b border-default text-left text-xs text-muted">
             <tr>
               <th class="px-3 py-2">
                 {{ t('update.colAsset') }}
               </th>
-              <th class="px-3 py-2">
+              <th v-if="!advanced" class="px-3 py-2">
                 {{ t('update.colLast') }}
               </th>
               <th class="px-3 py-2 text-right">
@@ -273,7 +289,7 @@ const numCls = 'w-28 text-right'
           <tbody>
             <template v-for="g in groups" :key="g.name">
               <tr class="bg-elevated/50">
-                <td :colspan="advanced ? 11 : 8" class="px-3 py-1.5">
+                <td :colspan="advanced ? 10 : 8" class="px-3 py-1.5">
                   <div class="flex flex-wrap items-baseline gap-x-3">
                     <span class="text-xs font-semibold text-muted">{{ g.name }}</span>
                     <span class="ml-auto text-sm font-semibold tabular-nums">{{ formatBaht(g.total) }}</span>
@@ -306,11 +322,20 @@ const numCls = 'w-28 text-right'
                     </UBadge>
                     <UButton icon="i-lucide-x" size="xs" color="neutral" variant="ghost" :aria-label="t('update.clearTrade')" @click="clearTrade(r)" />
                   </div>
+                  <UBadge
+                    v-if="advanced"
+                    class="mt-1"
+                    :color="r.daysSinceUpdate == null ? 'error' : r.daysSinceUpdate > 30 ? 'warning' : 'neutral'"
+                    variant="subtle"
+                    size="sm"
+                  >
+                    {{ relativeDays(r.daysSinceUpdate) }}
+                  </UBadge>
                   <div v-if="errors[r.assetId]" class="text-xs text-error">
                     {{ errors[r.assetId] }}
                   </div>
                 </td>
-                <td class="px-3 py-1.5">
+                <td v-if="!advanced" class="px-3 py-1.5">
                   <UBadge
                     :color="r.daysSinceUpdate == null ? 'error' : r.daysSinceUpdate > 30 ? 'warning' : 'neutral'"
                     variant="subtle"
@@ -346,7 +371,7 @@ const numCls = 'w-28 text-right'
                     <button
                       v-if="suggestionFor(r)"
                       type="button"
-                      class="mt-0.5 block w-28 text-right text-xs text-primary hover:underline"
+                      class="mt-0.5 block w-24 text-right text-xs text-primary hover:underline"
                       :title="t('update.suggestedHint', { symbol: suggestionFor(r)!.symbol, date: formatDate(suggestionFor(r)!.priceDate) })"
                       @click="useSuggestion(r)"
                     >
@@ -355,14 +380,42 @@ const numCls = 'w-28 text-right'
                   </td>
                   <td class="px-3 py-1.5">
                     <UInput
-                      v-model="edit(r.assetId).averageCost"
+                      v-model="edit(r.assetId).totalCost"
                       inputmode="decimal"
                       :disabled="!!edit(r.assetId).tradeSide"
-                      :placeholder="formatNumber(r.averageCost)"
+                      :placeholder="formatNumber(r.totalCost)"
+                      :title="t('update.totalCostHint')"
                       :class="numCls"
                       :data-cell="`avg-${flat.indexOf(r)}`"
+                      @update:model-value="edit(r.assetId).averageCost = ''"
                       @keydown.enter.prevent="focusNext('avg', flat.indexOf(r))"
                     />
+                    <UInput
+                      v-model="edit(r.assetId).averageCost"
+                      class="mt-0.5"
+                      :class="numCls"
+                      inputmode="decimal"
+                      size="xs"
+                      :disabled="!!edit(r.assetId).tradeSide"
+                      :placeholder="r.averageCost != null ? r.averageCost.toLocaleString('en-US', { maximumFractionDigits: 4 }) : t('update.colAvgShort')"
+                      :title="t('update.avgCostHint', { avg: r.averageCost != null ? r.averageCost.toLocaleString('en-US', { maximumFractionDigits: 6 }) : '-' })"
+                      @update:model-value="edit(r.assetId).totalCost = ''"
+                    />
+                    <UButton
+                      v-if="!edit(r.assetId).tradeSide"
+                      type="button"
+                      size="xs"
+                      variant="subtle"
+                      :color="costModeOf(r, edits[r.assetId]) === 'manual' ? 'warning' : 'neutral'"
+                      class="mt-0.5"
+                      :disabled="costModeOf(r, edits[r.assetId]) === 'auto' && r.manualTotalCost == null"
+                      :title="costModeOf(r, edits[r.assetId]) === 'manual'
+                        ? t('update.costToAutoHint', { value: formatNumber(r.calcTotalCost) })
+                        : r.manualTotalCost != null ? t('update.costToManualHint', { value: formatNumber(r.manualTotalCost) }) : t('update.costNoManualHint')"
+                      @click="toggleCostMode(r)"
+                    >
+                      {{ costModeOf(r, edits[r.assetId]) === 'manual' ? t('update.costManual') : t('update.costAuto') }}
+                    </UButton>
                   </td>
                 </template>
                 <td class="px-3 py-1.5">
@@ -393,7 +446,7 @@ const numCls = 'w-28 text-right'
                   <UInput
                     v-model="edit(r.assetId).note"
                     placeholder="–"
-                    class="w-36"
+                    :class="advanced ? 'w-28' : 'w-36'"
                     :data-cell="`note-${flat.indexOf(r)}`"
                     @keydown.enter.prevent="focusNext('note', flat.indexOf(r))"
                   />
@@ -440,11 +493,12 @@ const numCls = 'w-28 text-right'
       :date="date"
       :initial="tradeRow ? edits[tradeRow.assetId] ?? null : null"
       :suggestion="tradeRow ? suggestions[tradeRow.assetId]?.price ?? null : null"
+      :cash-rows="cashRows"
       @confirm="confirmTrade"
       @cancel="tradeRow = null"
     />
 
-    <GoldDialog :row="goldRow" :date="date" @changed="load" @close="goldRow = null" />
+    <GoldDialog :row="goldRow" :date="date" :cash-rows="cashRows" @changed="load" @close="goldRow = null" />
 
     <!-- Sticky save bar -->
     <div v-if="dirtyRows.length" class="fixed inset-x-0 bottom-14 z-10 px-4 sm:bottom-4">
