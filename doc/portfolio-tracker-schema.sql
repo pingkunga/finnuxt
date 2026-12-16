@@ -206,7 +206,11 @@ CREATE TABLE positions (
                    -- denormalized จาก asset.user_id
     as_of_date     date NOT NULL,                    -- วันที่สนใจ
     quantity       numeric(24,10),                   -- NULL ได้ (เงินฝากตามมูลค่า)
-    average_cost   numeric(18,6),                    -- ต้นทุนเฉลี่ยต่อหน่วย ณ วันนั้น
+    total_cost     numeric(18,2),                    -- ต้นทุนรวม (บาท) ที่ใช้จริง = is_cost_manual ? manual_total_cost : calc_total_cost
+    average_cost   numeric(18,6),                    -- ต้นทุนเฉลี่ยต่อหน่วยที่ใช้จริง (= total_cost / quantity หรือค่าที่ผู้ใช้พิมพ์เอง)
+    calc_total_cost numeric(18,2),                   -- ค่าที่ระบบคำนวณเอง (lot / carry-forward ปรับตามจำนวน) = โหมด Auto
+    manual_total_cost numeric(18,2),                 -- ค่าที่ผู้ใช้ปรับเอง (จำไว้แม้สลับกลับ Auto) = โหมด Manual
+    is_cost_manual boolean NOT NULL DEFAULT false,   -- true = ใช้ manual_total_cost, false = ใช้ calc_total_cost
     price          numeric(18,6),                    -- ราคาตลาดที่ใช้คำนวณ
     market_value   numeric(18,2) NOT NULL,           -- มูลค่า ณ วันนั้น (ฟิลด์บังคับเดียว)
     note           text,
@@ -236,7 +240,7 @@ CREATE INDEX ix_positions_user ON positions(user_id);
 --   position ของแต่ละวันถูก "บันทึกลง" ตรงๆ ไม่ได้ derive จาก replay
 --   transactions ทั้งหมดใหม่ทุกครั้ง ดังนั้นแก้ไข/ลบ txn ของวันย้อนหลัง
 --   จะไม่ทำให้ position ของวันหลังจากนั้น recalculate อัตโนมัติ
---   (กระทบมากสุดกับ Buy/Sell ที่ carry average_cost ต่อกัน) —
+--   (กระทบมากสุดกับ Buy/Sell ที่ carry total_cost ต่อกัน) —
 --   แอปต้องเตือนผู้ใช้เมื่อแก้ไข/ลบ txn ที่ไม่ใช่ของวันล่าสุด
 
 -- ---------- 7. refresh_tokens (สำหรับ JWT refresh + revoke) ----------
@@ -374,16 +378,16 @@ SELECT
     a.unit,
     cp.as_of_date    AS last_updated,     -- stale indicator
     cp.quantity,
-    cp.average_cost,
+    cp.total_cost,
     cp.price,
     cp.market_value,
-    CASE WHEN cp.quantity IS NOT NULL AND cp.average_cost IS NOT NULL
-         THEN cp.market_value - (cp.quantity * cp.average_cost)
+    CASE WHEN cp.total_cost IS NOT NULL
+         THEN cp.market_value - cp.total_cost
     END AS unrealized_gain
 FROM assets a
 JOIN portfolios p ON p.id = a.portfolio_id
 LEFT JOIN LATERAL (
-    SELECT as_of_date, quantity, average_cost, price, market_value
+    SELECT as_of_date, quantity, total_cost, price, market_value
     FROM positions
     WHERE asset_id = a.id
     ORDER BY as_of_date DESC

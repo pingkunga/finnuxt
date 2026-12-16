@@ -107,7 +107,7 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up --build -d
 
 ## CSV import format
 
-One row per asset per date. Required columns: `date, account, asset, value`. Optional: `category, quantity, price, average_cost`.
+One row per asset per date. Required columns: `date, account, asset, value`. Optional: `category, quantity, price, total_cost` (legacy `average_cost` is still accepted and converted to a total).
 
 ```csv
 date,account,asset,value,category
@@ -149,3 +149,5 @@ All routes except auth require a bearer token.
 - [`doc/handoff20261019-rebuild.md`](doc/handoff20261019-rebuild.md): what this rebuild covers and what was verified
 - [`AGENTS.md`](AGENTS.md): working rules for AI assistants. Never commit or push on the user's behalf.
 - Older handoffs and `doc/backtest-research.md` describe the earlier implementation in `D:\NET_LAB\FinNuxtNet`, kept for reference.
+
+
