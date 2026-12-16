@@ -13,7 +13,7 @@ public class DashboardByPortfolioTests
     };
 
     private static Position P(Asset a, DateOnly d, decimal mv, decimal? qty = null, decimal? avgCost = null) =>
-        new() { Id = Guid.NewGuid(), AssetId = a.Id, UserId = a.UserId, AsOfDate = d, MarketValue = mv, Quantity = qty, AverageCost = avgCost };
+        new() { Id = Guid.NewGuid(), AssetId = a.Id, UserId = a.UserId, AsOfDate = d, MarketValue = mv, Quantity = qty, TotalCost = qty * avgCost };
 
     [Fact]
     public async Task Groups_latest_values_by_account_then_category()

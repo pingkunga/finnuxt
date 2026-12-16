@@ -24,9 +24,8 @@ internal static class NetWorthMath
     public static decimal At(Dictionary<Guid, List<Position>> byAsset, DateOnly date) =>
         byAsset.Values.Sum(list => list.LastOrDefault(p => p.AsOfDate <= date)?.MarketValue ?? 0m);
 
-    // Cost basis exists only when both quantity and average cost were recorded.
-    public static decimal? CostOf(Position? p) =>
-        p is { Quantity: { } q, AverageCost: { } c } ? q * c : null;
+    // Cost basis exists only when a total cost was recorded.
+    public static decimal? CostOf(Position? p) => p?.TotalCost;
 
     // For charts: assets without a recorded cost count at market value (gain 0), so cost is comparable to net worth.
     public static decimal CostOrValue(Position? p) => p is null ? 0m : CostOf(p) ?? p.MarketValue;

@@ -8,7 +8,7 @@ using PortfolioTracker.Domain.Entities;
 namespace PortfolioTracker.Application.Features.Import;
 
 // Long-format CSV, one row per (date, account, asset):
-//   date,account,asset,value[,quantity,price,average_cost,category]
+//   date,account,asset,value[,quantity,price,total_cost,category]   (legacy average_cost is still accepted)
 public record ImportRequest(string Csv);
 public record ImportRowError(int Line, string Message);
 public record ImportPreview(
@@ -18,7 +18,7 @@ public record ImportResult(int Positions, int PortfoliosCreated, int AssetsCreat
 
 internal record ParsedRow(
     int Line, DateOnly Date, string Account, string Asset, decimal Value,
-    decimal? Quantity, decimal? Price, decimal? AverageCost, AssetCategory? Category);
+    decimal? Quantity, decimal? Price, decimal? TotalCost, AssetCategory? Category);
 
 internal static class CsvParser
 {
@@ -38,6 +38,7 @@ internal static class CsvParser
         int cAsset = Col("asset", "สินทรัพย์"), cVal = Col("value", "market_value", "มูลค่า");
         int cQty = Col("quantity", "qty", "จำนวน"), cPrice = Col("price", "ราคา");
         int cAvg = Col("average_cost", "avg_cost", "ต้นทุนเฉลี่ย"), cCat = Col("category", "ประเภท");
+        int cTotal = Col("total_cost", "cost", "ต้นทุนรวม");
         if (cDate < 0 || cAcc < 0 || cAsset < 0 || cVal < 0)
             throw new ValidationException("หัวคอลัมน์ต้องมีอย่างน้อย: date, account, asset, value");
 
@@ -56,7 +57,10 @@ internal static class CsvParser
             { errors.Add(new(i + 1, "มูลค่าไม่ใช่ตัวเลข")); continue; }
 
             AssetCategory? cat = Enum.TryParse<AssetCategory>(Get(cCat), true, out var c2) ? c2 : null;
-            rows.Add(new ParsedRow(i + 1, date, Get(cAcc), Get(cAsset), value, Dec(cQty), Dec(cPrice), Dec(cAvg), cat));
+            // total_cost wins; legacy average_cost is converted to a total (qty x avg).
+            var qty = Dec(cQty);
+            var total = Dec(cTotal) ?? (qty is decimal q && Dec(cAvg) is decimal a ? Math.Round(q * a, 2, MidpointRounding.AwayFromZero) : null);
+            rows.Add(new ParsedRow(i + 1, date, Get(cAcc), Get(cAsset), value, qty, Dec(cPrice), total, cat));
         }
         return (rows, errors);
     }
@@ -140,7 +144,9 @@ public class CommitImportHandler(IApplicationDbContext db, ICurrentUserService c
                 pos = new Position { Id = Guid.CreateVersion7(), AssetId = asset.Id, UserId = userId, AsOfDate = r.Date, CreatedAt = DateTimeOffset.UtcNow };
                 db.Positions.Add(pos); positions[key] = pos;
             }
-            pos.MarketValue = r.Value; pos.Quantity = r.Quantity; pos.Price = r.Price; pos.AverageCost = r.AverageCost;
+            pos.MarketValue = r.Value; pos.Quantity = r.Quantity; pos.Price = r.Price; pos.TotalCost = r.TotalCost; pos.CalcTotalCost = r.TotalCost;
+            pos.AverageCost = r.Quantity is > 0 && r.TotalCost is { } tcv ? Math.Round(tcv / r.Quantity.Value, 6, MidpointRounding.AwayFromZero) : null;
+            pos.IsCostManual = false; pos.ManualTotalCost = null;
 
             if (!txns.TryGetValue(key, out var txn))
             {

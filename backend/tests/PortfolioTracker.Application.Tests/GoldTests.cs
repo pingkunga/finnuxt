@@ -48,7 +48,7 @@ public class GoldTests
         Assert.Equal(dto.TransactionId, buy.Id);
         var pos = await db.Positions.SingleAsync();
         Assert.Equal(0.8039m, pos.Quantity);
-        Assert.Equal(3500m / 0.8039m, pos.AverageCost);
+        Assert.Equal(3500m, pos.TotalCost);
     }
 
     [Fact]
@@ -61,7 +61,7 @@ public class GoldTests
         var pos = await db.Positions.SingleAsync(p => p.AsOfDate == new DateOnly(2026, 10, 2));
         var g1 = GoldWeight.GramsFor(3500, 68000); var g2 = GoldWeight.GramsFor(3500, 66370);
         Assert.Equal(g1 + g2, pos.Quantity);
-        Assert.Equal(7000m / (g1 + g2), pos.AverageCost);
+        Assert.Equal(7000m, pos.TotalCost);
     }
 
     [Fact]

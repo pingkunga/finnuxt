@@ -224,9 +224,23 @@ namespace PortfolioTracker.Infrastructure.Persistence.Migrations
                         .HasColumnType("numeric(18,6)")
                         .HasColumnName("average_cost");
 
+                    b.Property<decimal?>("CalcTotalCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("calc_total_cost");
+
                     b.Property<DateTimeOffset>("CreatedAt")
                         .HasColumnType("timestamp with time zone")
                         .HasColumnName("created_at");
+
+                    b.Property<bool>("IsCostManual")
+                        .HasColumnType("boolean")
+                        .HasColumnName("is_cost_manual");
+
+                    b.Property<decimal?>("ManualTotalCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("manual_total_cost");
 
                     b.Property<decimal>("MarketValue")
                         .HasPrecision(18, 2)
@@ -246,6 +260,11 @@ namespace PortfolioTracker.Infrastructure.Persistence.Migrations
                         .HasPrecision(24, 10)
                         .HasColumnType("numeric(24,10)")
                         .HasColumnName("quantity");
+
+                    b.Property<decimal?>("TotalCost")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("numeric(18,2)")
+                        .HasColumnName("total_cost");
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid")

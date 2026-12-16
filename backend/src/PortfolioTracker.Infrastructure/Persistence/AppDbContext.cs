@@ -82,6 +82,9 @@ public class AppDbContext(DbContextOptions<AppDbContext> options, ICurrentUserSe
         {
             e.ToTable("positions");
             e.Property(x => x.Quantity).HasPrecision(24, 10);
+            e.Property(x => x.TotalCost).HasPrecision(18, 2);
+            e.Property(x => x.CalcTotalCost).HasPrecision(18, 2);
+            e.Property(x => x.ManualTotalCost).HasPrecision(18, 2);
             e.Property(x => x.AverageCost).HasPrecision(18, 6);
             e.Property(x => x.Price).HasPrecision(18, 6);
             e.Property(x => x.MarketValue).HasPrecision(18, 2);

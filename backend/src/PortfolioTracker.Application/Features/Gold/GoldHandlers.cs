@@ -9,16 +9,32 @@ using PortfolioTracker.Domain.Entities;
 namespace PortfolioTracker.Application.Features.Gold;
 
 public record GoldPurchaseRequest(
-    Guid AssetId, DateOnly Date, decimal AmountPaid, decimal PricePerBaht, string? ExternalRef = null, string? Note = null);
+    Guid AssetId, DateOnly Date, decimal AmountPaid, decimal PricePerBaht, string? ExternalRef = null, string? Note = null,
+    Guid? CashAssetId = null);
 
 public record GoldPurchaseDto(
     Guid Id, Guid AssetId, Guid TransactionId, DateOnly Date, decimal AmountPaid, decimal PricePerBaht,
-    decimal Grams, string? ExternalRef, string? Note);
+    decimal Grams, string? ExternalRef, string? Note, Guid? CashAssetId = null, List<string>? Warnings = null);
 
 static class GoldMapping
 {
-    public static GoldPurchaseDto ToDto(GoldPurchase p) =>
-        new(p.Id, p.AssetId, p.TransactionId, p.PurchaseDate, p.AmountPaid, p.PricePerBaht, p.Grams, p.ExternalRef, p.Note);
+    public static GoldPurchaseDto ToDto(GoldPurchase p, Guid? cashAssetId = null, List<string>? warnings = null) =>
+        new(p.Id, p.AssetId, p.TransactionId, p.PurchaseDate, p.AmountPaid, p.PricePerBaht, p.Grams, p.ExternalRef, p.Note,
+            cashAssetId, warnings);
+
+    // The cash account a Buy was paid from = the Withdraw leg sharing its TransferGroupId.
+    public static async Task<Dictionary<Guid, Guid>> CashByTransaction(IApplicationDbContext db, IEnumerable<Guid> txnIds, CancellationToken ct)
+    {
+        var ids = txnIds.ToList();
+        var groups = await db.Transactions.Where(t => ids.Contains(t.Id) && t.TransferGroupId != null)
+            .Select(t => new { t.Id, t.TransferGroupId }).ToListAsync(ct);
+        if (groups.Count == 0) return [];
+        var gids = groups.Select(g => g.TransferGroupId).ToList();
+        var legs = await db.Transactions.Where(t => gids.Contains(t.TransferGroupId) && t.Type == TransactionType.Withdraw && t.AssetId != null)
+            .Select(t => new { t.TransferGroupId, t.AssetId }).ToListAsync(ct);
+        return groups.Where(g => legs.Any(l => l.TransferGroupId == g.TransferGroupId))
+            .ToDictionary(g => g.Id, g => legs.First(l => l.TransferGroupId == g.TransferGroupId).AssetId!.Value);
+    }
 }
 
 public class AddGoldPurchaseHandler(IApplicationDbContext db, ICurrentUserService current, SaveEntriesHandler save)
@@ -42,7 +58,7 @@ public class AddGoldPurchaseHandler(IApplicationDbContext db, ICurrentUserServic
 
         // Reuse the Update-Entry trade flow (lots, average cost, position, Adjust snapshot) with the exact amount paid.
         var row = new EntryRow(asset.Id, null, null, null, null, req.Note,
-            "Buy", grams, req.AmountPaid / grams, 0, null, req.AmountPaid);
+            "Buy", grams, req.AmountPaid / grams, 0, null, req.AmountPaid, req.CashAssetId);
         var (resp, trades) = await save.Stage(new SaveEntriesRequest(req.Date, [row]), ct);
         var result = resp.Results[0];
         if (!result.Ok || !trades.TryGetValue(asset.Id, out var txn))
@@ -56,7 +72,7 @@ public class AddGoldPurchaseHandler(IApplicationDbContext db, ICurrentUserServic
         };
         db.GoldPurchases.Add(purchase);
         await db.SaveChangesAsync(ct); // trade + position + receipt in one DB transaction
-        return GoldMapping.ToDto(purchase);
+        return GoldMapping.ToDto(purchase, req.CashAssetId, resp.Warnings);
     }
 }
 
@@ -67,7 +83,8 @@ public class ListGoldPurchasesHandler(IApplicationDbContext db)
         var q = db.GoldPurchases.AsQueryable();
         if (assetId is Guid id) q = q.Where(g => g.AssetId == id);
         var rows = await q.OrderByDescending(g => g.PurchaseDate).ThenByDescending(g => g.CreatedAt).ToListAsync(ct);
-        return rows.Select(GoldMapping.ToDto).ToList();
+        var cash = await GoldMapping.CashByTransaction(db, rows.Select(r => r.TransactionId), ct);
+        return rows.Select(r => GoldMapping.ToDto(r, cash.TryGetValue(r.TransactionId, out var c) ? c : null)).ToList();
     }
 }
 
@@ -107,7 +124,17 @@ public class UpdateGoldPurchaseHandler(
             && (t.Type == TransactionType.Buy || t.Type == TransactionType.Sell) && t.TxnDate > old.PurchaseDate, ct);
         if (laterTrade) throw new ValidationException("แก้ไขได้เฉพาะรายการซื้อล่าสุดของสินทรัพย์นี้");
 
-        var restore = new GoldPurchaseRequest(old.AssetId, old.PurchaseDate, old.AmountPaid, old.PricePerBaht, old.ExternalRef, old.Note);
+        // Validate the new cash account before anything is deleted (same rules as SaveEntriesHandler), so a bad choice cannot leave the lot removed.
+        if (req.CashAssetId is Guid newCashId)
+        {
+            var newCash = await db.Assets.FirstOrDefaultAsync(a => a.Id == newCashId, ct)
+                ?? throw new ValidationException("ไม่พบบัญชีเงินสด/เงินฝากที่เลือก");
+            if (newCash.Id == old.AssetId || !SaveEntriesHandler.CashCategories.Contains(newCash.Category))
+                throw new ValidationException("บัญชีที่เลือกต้องเป็นเงินสด/เงินฝาก/เงินสดค้างพอร์ต");
+        }
+
+        var oldCash = (await GoldMapping.CashByTransaction(db, [old.TransactionId], ct)).TryGetValue(old.TransactionId, out var oc) ? oc : (Guid?)null;
+        var restore = new GoldPurchaseRequest(old.AssetId, old.PurchaseDate, old.AmountPaid, old.PricePerBaht, old.ExternalRef, old.Note, oldCash);
         await deleteTxn.Handle(old.TransactionId, ct);
         // Deleting a Buy leaves that day's position behind; with no trade left it would be re-read as an opening
         // balance and double-count the lot. The re-add below rewrites the day's position from scratch.
@@ -115,7 +142,7 @@ public class UpdateGoldPurchaseHandler(
         if (stale is not null) { db.Positions.Remove(stale); await db.SaveChangesAsync(ct); }
         try
         {
-            return await add.Handle(new GoldPurchaseRequest(old.AssetId, old.PurchaseDate, req.AmountPaid, req.PricePerBaht, extRef, req.Note), ct);
+            return await add.Handle(new GoldPurchaseRequest(old.AssetId, old.PurchaseDate, req.AmountPaid, req.PricePerBaht, extRef, req.Note, req.CashAssetId), ct);
         }
         catch
         {

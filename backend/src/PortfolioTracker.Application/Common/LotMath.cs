@@ -26,6 +26,9 @@ public static class LotMath
         return qty == 0 ? 0 : list.Sum(l => l.Remaining * l.UnitCost) / qty;
     }
 
+    public static decimal TotalCost(IEnumerable<Lot> lots) =>
+        lots.Where(l => l.Remaining > 0).Sum(l => l.Remaining * l.UnitCost);
+
     public static string SerializeAllocations(IEnumerable<LotAllocation> allocations) =>
         JsonSerializer.Serialize(new { allocations, source = "manual" }, Json);
 
@@ -65,7 +68,11 @@ public static class LotMath
             : ordered.LastOrDefault(p => p.AsOfDate < all.Min(t => t.TxnDate));
         var opening = Math.Max(0, (basis?.Quantity ?? 0) - consumedOpening);
         if (basis is not null && opening > 0)
-            lots.Add(new Lot(null, basis.AsOfDate, (basis.Quantity ?? 0), basis.AverageCost ?? 0, opening));
+        {
+            var basisQty = basis.Quantity ?? 0;
+            var unitCost = basisQty > 0 ? (basis.TotalCost ?? 0) / basisQty : 0;
+            lots.Add(new Lot(null, basis.AsOfDate, basisQty, unitCost, opening));
+        }
 
         lots.AddRange(all.Where(t => t.Type == TransactionType.Buy && t.Quantity > 0)
             .OrderBy(t => t.TxnDate).ThenBy(t => t.CreatedAt)

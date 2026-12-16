@@ -67,6 +67,20 @@ public class DeleteTransactionHandler(IApplicationDbContext db)
     {
         var t = await db.Transactions.FirstOrDefaultAsync(x => x.Id == id, ct)
             ?? throw new NotFoundException("Transaction not found.");
+
+        // A trade and its cash leg (Withdraw/Deposit) live and die together: deleting either deletes the trade,
+        // which then reverses the cash balance below.
+        List<Transaction> cashLegs = [];
+        if (t.TransferGroupId is Guid gid)
+        {
+            var group = await db.Transactions.Where(x => x.TransferGroupId == gid).ToListAsync(ct);
+            var trade = group.FirstOrDefault(x => x.Type is TransactionType.Buy or TransactionType.Sell);
+            if (trade is not null)
+            {
+                if (trade.Id != t.Id) return await Handle(trade.Id, ct);
+                cashLegs = group.Where(x => x.Type is TransactionType.Withdraw or TransactionType.Deposit).ToList();
+            }
+        }
         var later = 0;
         if (t.AssetId is Guid assetId)
         {
@@ -78,11 +92,32 @@ public class DeleteTransactionHandler(IApplicationDbContext db)
                     throw new ValidationException("ลบรายการซื้อนี้ไม่ได้ เพราะมีรายการขายตัด lot นี้อยู่ ลบรายการขายก่อน");
             }
             later = await db.Positions.CountAsync(p => p.AssetId == assetId && p.AsOfDate > t.TxnDate, ct);
+            if (cashLegs.Count > 0)
+            {
+                // The cash is given back below, so the trade's own effect must go too: drop that day's position and its Adjust
+                // snapshot (carry-forward then falls back to the previous position). Otherwise cash and asset are both counted.
+                var dayPos = await db.Positions.FirstOrDefaultAsync(p => p.AssetId == assetId && p.AsOfDate == t.TxnDate, ct);
+                if (dayPos is not null) db.Positions.Remove(dayPos);
+                var dayAdjust = await db.Transactions.FirstOrDefaultAsync(
+                    x => x.AssetId == assetId && x.TxnDate == t.TxnDate && x.Type == TransactionType.Adjust, ct);
+                if (dayAdjust is not null) db.Transactions.Remove(dayAdjust);
+            }
             if (t.Type == TransactionType.Adjust)
             {
                 var pos = await db.Positions.FirstOrDefaultAsync(p => p.AssetId == assetId && p.AsOfDate == t.TxnDate, ct);
                 if (pos is not null) db.Positions.Remove(pos);
             }
+        }
+        foreach (var leg in cashLegs)
+        {
+            // Undo the leg on that day's cash position only; later positions are not recalculated (same rule as above).
+            if (leg.AssetId is Guid cashId)
+            {
+                var pos = await db.Positions.FirstOrDefaultAsync(p => p.AssetId == cashId && p.AsOfDate == leg.TxnDate, ct);
+                if (pos is not null) pos.MarketValue += leg.Type == TransactionType.Withdraw ? leg.Amount : -leg.Amount;
+                later += await db.Positions.CountAsync(p => p.AssetId == cashId && p.AsOfDate > leg.TxnDate, ct);
+            }
+            db.Transactions.Remove(leg);
         }
         db.Transactions.Remove(t);
         await db.SaveChangesAsync(ct);
