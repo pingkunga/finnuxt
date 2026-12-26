@@ -1,0 +1,4 @@
+# Versions this was developed/tested with (Python 3.12). Tests use the stdlib unittest (also runnable with pytest).
+numpy==1.26.4
+scipy==1.14.1   # reference implementations only (quant_py/reference.py)
+pandas==2.2.3

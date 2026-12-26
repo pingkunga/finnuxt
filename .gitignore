@@ -147,3 +147,12 @@ certs/
 *.tmp
 
 deploy/.env
+QuantIdea.pdf
+doc/KM* 
+deploy/demo/
+quant/config/*.local.csv
+quant/outputs/
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
