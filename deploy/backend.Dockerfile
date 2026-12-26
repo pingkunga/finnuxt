@@ -7,6 +7,7 @@ COPY PortfolioTracker.slnx ./
 COPY src/PortfolioTracker.Domain/*.csproj src/PortfolioTracker.Domain/
 COPY src/PortfolioTracker.Application/*.csproj src/PortfolioTracker.Application/
 COPY src/PortfolioTracker.Infrastructure/*.csproj src/PortfolioTracker.Infrastructure/
+COPY src/PortfolioTracker.QuantRef/*.csproj src/PortfolioTracker.QuantRef/
 COPY src/PortfolioTracker.Api/*.csproj src/PortfolioTracker.Api/
 RUN dotnet restore src/PortfolioTracker.Api/PortfolioTracker.Api.csproj
 
