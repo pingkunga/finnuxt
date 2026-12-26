@@ -5,6 +5,7 @@ using PortfolioTracker.Application.Features.Gold;
 using PortfolioTracker.Application.Features.Import;
 using PortfolioTracker.Application.Features.MarketPrices;
 using PortfolioTracker.Application.Features.Portfolios;
+using PortfolioTracker.Application.Features.Risk;
 using PortfolioTracker.Application.Features.Transactions;
 using PortfolioTracker.Application.Features.Lots;
 using PortfolioTracker.Application.Features.UpdateEntry;
@@ -117,5 +118,15 @@ public static class ImportEndpoints
         var g = app.MapGroup("/api/import").RequireAuthorization();
         g.MapPost("/preview", (ImportRequest r, PreviewImportHandler h, CancellationToken ct) => h.Handle(r, ct));
         g.MapPost("/commit", (ImportRequest r, CommitImportHandler h, CancellationToken ct) => h.Handle(r, ct));
+    }
+}
+
+public static class RiskEndpoints
+{
+    public static void MapRiskEndpoints(this IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/risk").RequireAuthorization();
+        g.MapGet("", (DateOnly? from, DateOnly? to, DateOnly? weightsAsOf, string? engine, string? tickers, DateOnly? maxDate, GetRiskHandler h, CancellationToken ct) =>
+            h.Handle(new RiskQuery(from, to, weightsAsOf, engine, tickers?.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries), maxDate), ct));
     }
 }

@@ -6,13 +6,17 @@ using PortfolioTracker.Api;
 using PortfolioTracker.Api.Endpoints;
 using PortfolioTracker.Application;
 using PortfolioTracker.Application.Features.Auth;
+using PortfolioTracker.Application.Features.Risk;
 using PortfolioTracker.Infrastructure;
+using PortfolioTracker.QuantRef;
 using PortfolioTracker.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton(builder.Configuration.GetSection("Auth").Get<RegistrationOptions>() ?? new RegistrationOptions());
+builder.Services.AddSingleton(builder.Configuration.GetSection("Risk").Get<RiskOptions>() ?? new RiskOptions());
 builder.Services.AddApplication();
+builder.Services.AddScoped<PortfolioTracker.Application.Features.Risk.IRiskEngine, MathNetRiskEngine>();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
@@ -57,6 +61,7 @@ app.MapGoldEndpoints();
 app.MapTransactionEndpoints();
 app.MapDashboardEndpoints();
 app.MapImportEndpoints();
+app.MapRiskEndpoints();
 
 if (builder.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {

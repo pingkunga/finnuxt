@@ -8,6 +8,7 @@ using PortfolioTracker.Application.Features.Gold;
 using PortfolioTracker.Application.Features.Import;
 using PortfolioTracker.Application.Features.Lots;
 using PortfolioTracker.Application.Features.Portfolios;
+using PortfolioTracker.Application.Features.Risk;
 using PortfolioTracker.Application.Features.Transactions;
 using PortfolioTracker.Application.Features.UpdateEntry;
 
@@ -33,6 +34,7 @@ public static class DependencyInjection
         s.AddScoped<GetAssetHistoryHandler>().AddScoped<DeleteTransactionHandler>();
         s.AddScoped<GetSummaryHandler>().AddScoped<GetAllocationHandler>()
          .AddScoped<GetHistoryHandler>().AddScoped<GetTopMoversHandler>().AddScoped<GetByPortfolioHandler>();
+        s.AddScoped<GetRiskHandler>().AddScoped<IRiskEngine, PlainRiskEngine>();
         s.AddScoped<PreviewImportHandler>().AddScoped<CommitImportHandler>();
         return s;
     }

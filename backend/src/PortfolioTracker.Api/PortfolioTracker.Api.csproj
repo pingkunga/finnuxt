@@ -18,6 +18,7 @@
   <ItemGroup>
     <ProjectReference Include="..\PortfolioTracker.Application\PortfolioTracker.Application.csproj" />
     <ProjectReference Include="..\PortfolioTracker.Infrastructure\PortfolioTracker.Infrastructure.csproj" />
+    <ProjectReference Include="..\PortfolioTracker.QuantRef\PortfolioTracker.QuantRef.csproj" />
   </ItemGroup>
 
 </Project>
