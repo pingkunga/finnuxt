@@ -23,6 +23,7 @@ export default defineNuxtConfig({
     { path: '~/features/portfolios/components', pathPrefix: false },
     { path: '~/features/update-entry/components', pathPrefix: false },
     { path: '~/features/dashboard/components', pathPrefix: false },
+    { path: '~/features/risk/components', pathPrefix: false },
     { path: '~/features/onboarding/components', pathPrefix: false },
     { path: '~/shared/components', pathPrefix: false }
   ],
