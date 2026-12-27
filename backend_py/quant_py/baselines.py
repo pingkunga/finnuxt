@@ -41,7 +41,7 @@ def run_fixed_mix(prices: pd.DataFrame, weights: dict[str, float], *, start: pd.
     cost_rate = bps_per_side / 10_000.0
 
     nav, h = 1.0, np.zeros(len(cols))
-    out_nav, out_turn, out_cost = [], [], []
+    out_nav, out_turn, out_cost, out_held = [], [], [], []
     for i, t in enumerate(dates):
         traded = cost = 0.0
         if i > 0:
@@ -54,12 +54,13 @@ def run_fixed_mix(prices: pd.DataFrame, weights: dict[str, float], *, start: pd.
             cost = cost_rate * traded
             nav *= 1.0 - cost
             h = target.copy()
-        out_nav.append(nav); out_turn.append(traded); out_cost.append(cost)
+        out_nav.append(nav); out_turn.append(traded); out_cost.append(cost); out_held.append(h.copy())
     nav_s = pd.Series(out_nav, index=dates)
     return WalkForwardResult(
         nav=nav_s, daily_return=nav_s.pct_change().fillna(nav_s.iloc[0] - 1.0),
         turnover=pd.Series(out_turn, index=dates), cost=pd.Series(out_cost, index=dates),
-        weights=pd.DataFrame([target], index=[dates[0]], columns=cols), in_cash=pd.Series(False, index=dates))
+        weights=pd.DataFrame([target], index=[dates[0]], columns=cols), in_cash=pd.Series(False, index=dates),
+        held=pd.DataFrame(out_held, index=dates, columns=cols))
 
 
 def load_baseline_prices(cfg: dict, root, index: pd.DatetimeIndex) -> pd.DataFrame:
