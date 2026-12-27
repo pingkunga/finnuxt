@@ -1,4 +1,6 @@
 """Export THB adj_close from price_history (market data, no user data) to quant/data/prices_raw.csv.
+The two baseline series (GOLD_TH_BAR, TDEX.BK) are excluded: they live in their own pinned files, and mixing them into prices.csv
+would change the pinned equity table.
 Read-only. Usage:  python backend_py/scripts/export_prices.py [--container NAME] [--out PATH]"""
 from __future__ import annotations
 
@@ -17,7 +19,8 @@ def main() -> None:
     ap.add_argument("--out", default=str(ROOT / "quant" / "data" / "prices_raw.csv"))
     a = ap.parse_args()
     rows = _db.query("select symbol, price_date, adj_close from price_history "
-                     "where currency='THB' and adj_close is not null order by symbol, price_date", a.container)
+                     "where currency='THB' and adj_close is not null "
+                     "and symbol not in ('GOLD_TH_BAR', 'TDEX.BK') order by symbol, price_date", a.container)   # baselines have their own pinned files
     header, body = rows[0], rows[1:]
     assert header == ["symbol", "price_date", "adj_close"], header
     Path(a.out).parent.mkdir(parents=True, exist_ok=True)
