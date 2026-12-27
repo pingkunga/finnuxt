@@ -1,0 +1,37 @@
+{
+ "derived_at": "2026-12-27T12:20:04",
+ "window": "2021-11-01..2024-10-31",
+ "universe": [
+  "AIMCG.BK",
+  "BEM.BK",
+  "CKP.BK",
+  "CPNREIT.BK",
+  "EGCO.BK",
+  "EPG.BK",
+  "LPN.BK",
+  "MAJOR.BK",
+  "OR.BK",
+  "PROSPECT.BK",
+  "PTTGC.BK",
+  "ROJNA.BK",
+  "SPRIME.BK",
+  "TFM.BK",
+  "TTB.BK"
+ ],
+ "primary": "erc",
+ "mdd_limit": 0.333022,
+ "var95_daily_limit": 0.012911,
+ "es95_daily_limit": 0.018068,
+ "kill_drawdown": 0.333022,
+ "calendar_year_loss_cap": 0.25,
+ "best_baseline": "tdex_gold_60_40",
+ "best_baseline_train_sharpe": 1.1233,
+ "data_sha256": {
+  "prices.csv": "4e9f90ef11b294566b76a7a9aff0afaaa07cdcfc4bbdce02b084ce704469b89b",
+  "benchmark.csv": "408569d3b76daa1589b146fb4e218ef65bec709fce32f04d11cb94bc07221b94",
+  "gold_th.csv": "e08261529826331c0b7d8a8b6febec06a3e4b24ad3a7a35bc5891cfc91764b23"
+ },
+ "rederived": false,
+ "config_pin": "a7df82e8345c647b995158f66861d74a317a1548e609f7ef62d6b3581786a8d4",
+ "note": "config_pin replaces config_sha256 (hash ignoring the two approval flags); limit values unchanged"
+}

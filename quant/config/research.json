@@ -2,6 +2,7 @@
   "_comment": "Pinned BEFORE any train result exists. Do not edit after the first run_train; changes must be logged in quant/locks/trials.jsonl.",
   "thesis": "Risk-based weights (inverse-vol, ERC, min-variance) reduce max drawdown and expected shortfall versus equal weight after costs, without a material loss of Sharpe, for a concentrated Thai-equity portfolio.",
   "thesis_confirmed_by_user": false,
+  "limits_approved_by_user": true,
   "primary_config": "erc",
   "primary_metric": "max_drawdown_and_es_vs_equal_weight_after_costs",
   "split": {
@@ -23,7 +24,10 @@
   "walkforward": {
     "lookback_days": 252,
     "rebalance": "month_end",
-    "execution": "decide at close t using data <= t; new weights earn returns from t+1; costs charged at close t on traded value",
+    "execution": "decide at close t using data <= t; trade at close t+execution_lag_days; new weights earn returns the day after the trade; costs charged at the trade close on traded value; the first entry and the kill exit are lagged the same way",
+    "execution_lag_days": 1,
+    "shift_test_lag_days": 2,
+    "spec_note": "2026-12-27: main spec changed from same-close (lag 0) to next-close (lag 1) after the assignment wording (weights use data BEFORE the rebalance date); disclosed in trials.jsonl",
     "weights_drift_between_rebalances": true
   },
   "costs": {
@@ -51,6 +55,7 @@
     "kill_rule": {
       "action": "go_to_cash",
       "max_drawdown_from_peak": null,
+    "limit_derivation": {"mdd_limit_multiple_of_primary_train_mdd": 1.25, "var_es_limit_multiple_of_primary_train": 1.25, "primary": "erc", "variant": "raw (no overlay)", "sensitivity_multiples": [1.0, 1.5], "best_baseline_rule": "highest TRAIN Sharpe among the 3 mix/hold baselines", "note": "derivation fixed BEFORE the numbers were computed; values land in quant/locks/limits.json; sensitivities are logged as trials"},
       "cooldown_trading_days": 21,
       "reentry": "next_rebalance_after_cooldown",
       "note": "max_drawdown_from_peak is set from the TRAIN window only, then frozen before the test run"
@@ -77,5 +82,5 @@
     "cash_annual": 0.02,
     "_note": "60/40 stock/gold is the primary 60/40 (organizer allowed an index instead of a bond ETF; no Thai bond index available; gold is held in the owner's portfolio). 60/40 with 2% cash is a sensitivity. Locked before the test run."
   },
-  "extra_lag_days": 1
+  "extra_lag_days_DEPRECATED": "replaced by walkforward.execution_lag_days / shift_test_lag_days"
 }
