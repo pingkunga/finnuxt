@@ -20,4 +20,9 @@
     <ProjectReference Include="..\..\src\PortfolioTracker.QuantRef\PortfolioTracker.QuantRef.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- TRAIN-only golden fixtures exported from Python (backend_py/scripts/export_golden.py) -->
+    <Content Include="..\..\..\quant\golden\*" Link="golden\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
 </Project>
