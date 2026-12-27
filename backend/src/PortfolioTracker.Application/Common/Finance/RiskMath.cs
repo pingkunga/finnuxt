@@ -89,7 +89,7 @@ public static class RiskMath
                 var trial = new double[n];
                 var positive = true;
                 for (var i = 0; i < n; i++) { trial[i] = xs[i] + t * step[i]; if (trial[i] <= 0) positive = false; }
-                if (positive && F(trial) <= fx + 1e-4 * t * slope) { xs = trial; break; }
+                if (positive && F(trial) <= fx + 1e-4 * t * slope + 1e-12) { xs = trial; break; }
                 t *= 0.5;
                 if (t < 1e-16) throw new InvalidOperationException("line search failed");
             }

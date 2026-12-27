@@ -95,7 +95,14 @@ public class GetRiskHandler(IApplicationDbContext db, IEnumerable<IRiskEngine> e
         foreach (var t in tickers.OrderBy(t => t))
         {
             var coverage = allDates.Count == 0 ? 0 : (double)series[t].Count / allDates.Count;
-            if (coverage < MinCoverage) excluded.Add(new ExcludedAsset(t, $"coverage {coverage:P0}"));
+            if (coverage < MinCoverage)
+            {
+                // One general message for any stock (existing or newly added): which dates its prices cover vs the window.
+                var firstPx = series[t].Count == 0 ? (DateOnly?)null : series[t].Keys.Min();
+                excluded.Add(new ExcludedAsset(t, firstPx is null
+                    ? "no prices in the selected window"
+                    : $"price history does not cover the selected window (first price {firstPx:yyyy-MM-dd}, covers {coverage:P0})"));
+            }
             else included.Add(t);
         }
         if (included.Count < 2) return Empty(from, to, weightsAsOf, engineName, excluded, universe, q.MaxDate);
