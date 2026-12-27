@@ -206,4 +206,117 @@ public class WalkForwardParityTests
         var o = Options(f, f.Cases.GetProperty("equal")) with { End = new DateOnly(2024, 10, 30) };
         Assert.Throws<ArgumentException>(() => WalkForward.Run(Table(f, cols), "equal", o));
     }
+
+    // ---- statistics parity (stats.json / held.csv, exported by export_golden.py) -------------------------------------------------
+
+    static readonly Lazy<JsonElement> StatsJson = new(() => JsonDocument.Parse(File.ReadAllText(Path.Combine(Dir, "stats.json"))).RootElement);
+
+    static (WalkForwardResult Res, PriceTable Table) RunCase(Fixtures f, string name)
+    {
+        var c = f.Cases.GetProperty(name);
+        if (c.GetProperty("kind").GetString() == "fixed_mix")
+        {
+            var mix = c.GetProperty("mix").EnumerateObject().ToArray();
+            var tbl = Table(f, mix.Select(m => m.Name).ToArray());
+            return (WalkForward.RunFixedMix(tbl, mix.Select(m => m.Value.GetDouble()).ToArray(), D(c.GetProperty("start").GetString()!),
+                                            c.GetProperty("bps_per_side").GetDouble()), tbl);
+        }
+        var t = Table(f, c.GetProperty("columns").EnumerateArray().Select(x => x.GetString()!).ToArray());
+        return (WalkForward.Run(t, c.GetProperty("strategy").GetString()!, Options(f, c)), t);
+    }
+
+    public static IEnumerable<object[]> AllCases() =>
+        StrategyCases().Concat(new[] { "tdex_gold_60_40", "tdex_cash_60_40", "tdex_hold" }.Select(n => new object[] { n }));
+
+    [Theory]
+    [MemberData(nameof(AllCases))]
+    public void Summary_calendar_years_breaches_and_tracking_error_match_python(string name)
+    {
+        var f = Loaded.Value; var st = StatsJson.Value;
+        var tol = Tol(name);
+        var rf = st.GetProperty("rf_annual").GetDouble(); var alpha = st.GetProperty("alpha").GetDouble();
+        var (res, _) = RunCase(f, name);
+        var r = WalkForwardStats.DailyReturns(res.Nav);
+        var s = WalkForwardStats.Summarize(res.Dates, r, res.Turnover, rf, alpha);
+        var g = st.GetProperty("summary").GetProperty(name);
+        double G(string k) => g.GetProperty(k).GetDouble();
+        Assert.Equal((int)G("days"), s.Days);
+        var diffs = new (string, double, double)[]
+        {
+            ("final_nav", G("final_nav"), s.FinalNav), ("cagr", G("cagr"), s.Cagr), ("ann_vol", G("ann_vol"), s.AnnVol),
+            ("sharpe", G("sharpe"), s.Sharpe), ("max_drawdown", G("max_drawdown"), s.MaxDrawdown),
+            ("var95_daily", G("var95_daily"), s.Var95Daily), ("es95_daily", G("es95_daily"), s.Es95Daily),
+            ("worst_calendar_year", G("worst_calendar_year"), s.WorstCalendarYear), ("turnover_per_year", G("turnover_per_year"), s.TurnoverPerYear!.Value),
+        };
+        foreach (var (k, want, got) in diffs) Assert.True(Math.Abs(want - got) <= tol, $"{name}.{k}: python {want:R} vs C# {got:R}");
+
+        var cal = WalkForwardStats.CalendarYearReturns(res.Dates, r);
+        var wantCal = st.GetProperty("calendar").GetProperty(name).EnumerateArray().ToArray();
+        Assert.Equal(wantCal.Length, cal.Count);
+        for (var i = 0; i < cal.Count; i++)
+        {
+            Assert.Equal(wantCal[i].GetProperty("year").GetInt32(), cal[i].Year);
+            Assert.Equal(wantCal[i].GetProperty("days").GetInt32(), cal[i].Days);
+            Assert.True(Math.Abs(wantCal[i].GetProperty("return").GetDouble() - cal[i].Return) <= tol, $"{name}: calendar {cal[i].Year}");
+        }
+        var b = st.GetProperty("breach").GetProperty(name);
+        var br = WalkForwardStats.CountCapBreaches(cal, st.GetProperty("loss_cap").GetDouble());
+        Assert.Equal(b.GetProperty("breach_years").EnumerateArray().Select(x => x.GetInt32()).ToArray(), br.BreachYears.ToArray());
+        Assert.Equal(b.GetProperty("n_breach").GetInt32(), br.NBreach);
+        Assert.Equal(b.GetProperty("n_years").GetInt32(), br.NYears);
+        Assert.Equal(b.GetProperty("partial_years").EnumerateArray().Select(x => x.GetInt32()).ToArray(), br.PartialYears.ToArray());
+
+        var (best, _) = RunCase(f, st.GetProperty("best_baseline").GetString()!);
+        var te = WalkForwardStats.TrackingError(res.Dates, r, best.Dates, WalkForwardStats.DailyReturns(best.Nav));
+        Assert.True(Math.Abs(st.GetProperty("tracking_error").GetProperty(name).GetDouble() - te) <= tol, $"{name}: tracking error");
+        _out.WriteLine($"{name,-28} stats ok (sharpe {s.Sharpe:F4}, mdd {s.MaxDrawdown:F4}, tracking error {te:F4})");
+    }
+
+    [Theory]
+    [InlineData("erc")]
+    [InlineData("equal_kill_dd")]
+    [InlineData("erc_scb_late")]
+    public void Risk_contribution_at_start_and_deepest_drawdown_matches_python(string name)
+    {
+        var f = Loaded.Value; var st = StatsJson.Value;
+        var (res, tbl) = RunCase(f, name);
+        var rows = st.GetProperty("risk_contribution").GetProperty(name).EnumerateArray().ToArray();
+        var at = new Dictionary<string, int> { ["start"] = 0, ["deepest_drawdown"] = WalkForwardStats.DeepestDrawdownIndex(res.Nav) };
+        double worst = 0;
+        foreach (var when in at.Keys)
+        {
+            var mine = WalkForwardStats.RiskContributionAt(tbl, res, at[when]);
+            var py = rows.Where(x => x.GetProperty("when").GetString() == when).ToArray();
+            Assert.Equal(py.Length, mine.Count);
+            Assert.Equal(py[0].GetProperty("date").GetString(), res.Dates[at[when]].ToString("yyyy-MM-dd"));
+            for (var j = 0; j < mine.Count; j++)
+            {
+                Assert.Equal(py[j].GetProperty("symbol").GetString(), mine[j].Symbol);
+                worst = Math.Max(worst, Math.Abs(py[j].GetProperty("weight").GetDouble() - mine[j].Weight));
+                worst = Math.Max(worst, Math.Abs(py[j].GetProperty("risk_contribution").GetDouble() - mine[j].RiskContribution));
+            }
+        }
+        _out.WriteLine($"{name}: risk contribution max|diff| {worst:E2} (start day 0, deepest drawdown day {at["deepest_drawdown"]})");
+        Assert.True(worst <= 1e-8, $"{name}: risk contribution differs by {worst:E3}");
+    }
+
+    [Theory]
+    [InlineData("equal_kill_dd")]
+    [InlineData("erc_scb_late")]
+    public void Held_weights_match_python(string name)
+    {
+        var f = Loaded.Value;
+        var (res, _) = RunCase(f, name);
+        var rows = File.ReadAllLines(Path.Combine(Dir, "held.csv")).Skip(1).Select(l => l.Split(',')).Where(p => p[0] == name).ToArray();
+        Assert.Equal(res.Dates.Length * res.Symbols.Length, rows.Length);
+        double worst = 0; var k = 0;
+        for (var i = 0; i < res.Dates.Length; i++)
+            for (var j = 0; j < res.Symbols.Length; j++, k++)
+            {
+                Assert.True(D(rows[k][1]) == res.Dates[i] && rows[k][2] == res.Symbols[j], $"{name}: held row {k}");
+                worst = Math.Max(worst, Math.Abs(N(rows[k][3]) - res.Held[i][j]));
+            }
+        _out.WriteLine($"{name}: held weights max|diff| {worst:E2}");
+        Assert.True(worst <= Tol(name), $"{name}: held weights differ by {worst:E3}");
+    }
 }

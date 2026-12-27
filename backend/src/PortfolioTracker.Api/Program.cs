@@ -15,6 +15,7 @@ var builder = WebApplication.CreateBuilder(args);
 
 builder.Services.AddSingleton(builder.Configuration.GetSection("Auth").Get<RegistrationOptions>() ?? new RegistrationOptions());
 builder.Services.AddSingleton(builder.Configuration.GetSection("Risk").Get<RiskOptions>() ?? new RiskOptions());
+builder.Services.AddSingleton(builder.Configuration.GetSection("Research").Get<PortfolioTracker.Application.Features.Research.ResearchOptions>() ?? new PortfolioTracker.Application.Features.Research.ResearchOptions());
 builder.Services.AddApplication();
 builder.Services.AddScoped<PortfolioTracker.Application.Features.Risk.IRiskEngine, MathNetRiskEngine>();
 builder.Services.AddInfrastructure(builder.Configuration);
@@ -62,6 +63,7 @@ app.MapTransactionEndpoints();
 app.MapDashboardEndpoints();
 app.MapImportEndpoints();
 app.MapRiskEndpoints();
+app.MapResearchEndpoints();
 
 if (builder.Configuration.GetValue<bool>("Database:MigrateOnStartup"))
 {

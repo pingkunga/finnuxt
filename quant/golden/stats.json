@@ -1,0 +1,1231 @@
+{
+ "rf_annual": 0.02,
+ "alpha": 0.95,
+ "loss_cap": 0.25,
+ "best_baseline": "tdex_gold_60_40",
+ "summary": {
+  "equal": {
+   "days": 463.0,
+   "final_nav": 0.8531733513661531,
+   "cagr": -0.08279752899486514,
+   "ann_vol": 0.11242704691009107,
+   "sharpe": -0.8904137426077621,
+   "max_drawdown": -0.24719112520488973,
+   "var95_daily": 0.011953482089576917,
+   "es95_daily": 0.015481314234483684,
+   "worst_calendar_year": -0.15095421183834778,
+   "turnover_per_year": 1.0972099886664741
+  },
+  "inverse_vol": {
+   "days": 463.0,
+   "final_nav": 0.8260039465399728,
+   "cagr": -0.0988121588064036,
+   "ann_vol": 0.10436307527052784,
+   "sharpe": -1.1362626364588582,
+   "max_drawdown": -0.26607647706571036,
+   "var95_daily": 0.010709727954358317,
+   "es95_daily": 0.014958688916112586,
+   "worst_calendar_year": -0.16275963837955842,
+   "turnover_per_year": 1.3143080659413713
+  },
+  "erc": {
+   "days": 463.0,
+   "final_nav": 0.8242280751432011,
+   "cagr": -0.09986721888625816,
+   "ann_vol": 0.10130039298240737,
+   "sharpe": -1.185255484836277,
+   "max_drawdown": -0.2664176842250223,
+   "var95_daily": 0.010329174241186512,
+   "es95_daily": 0.01445455412087955,
+   "worst_calendar_year": -0.1770305807990138,
+   "turnover_per_year": 1.3901266088986333
+  },
+  "min_variance": {
+   "days": 463.0,
+   "final_nav": 0.7728053168086282,
+   "cagr": -0.13088110611008963,
+   "ann_vol": 0.10771662245236552,
+   "sharpe": -1.433476959419786,
+   "max_drawdown": -0.3059766418319637,
+   "var95_daily": 0.009150351047701677,
+   "es95_daily": 0.015823837819033296,
+   "worst_calendar_year": -0.21603127971791136,
+   "turnover_per_year": 2.295762665760912
+  },
+  "momentum_tilt": {
+   "days": 463.0,
+   "final_nav": 0.812347623758247,
+   "cagr": -0.10695231524791016,
+   "ann_vol": 0.09948016051662463,
+   "sharpe": -1.2881530507558492,
+   "max_drawdown": -0.27541297773668305,
+   "var95_daily": 0.010237626574990721,
+   "es95_daily": 0.014778249805424998,
+   "worst_calendar_year": -0.1844281832557919,
+   "turnover_per_year": 2.27011668171257
+  },
+  "equal_lag0": {
+   "days": 464.0,
+   "final_nav": 0.8526506819579481,
+   "cagr": -0.08293193680039823,
+   "ann_vol": 0.11233227227132796,
+   "sharpe": -0.8925642295298866,
+   "max_drawdown": -0.247101085556795,
+   "var95_daily": 0.011770682252948306,
+   "es95_daily": 0.015500415909877455,
+   "worst_calendar_year": -0.15093017945043385,
+   "turnover_per_year": 1.1147491253124933
+  },
+  "equal_lag2": {
+   "days": 462.0,
+   "final_nav": 0.8575202516064933,
+   "cagr": -0.08042353745419972,
+   "ann_vol": 0.11245012964819343,
+   "sharpe": -0.8672305526805162,
+   "max_drawdown": -0.2429767596034832,
+   "var95_daily": 0.011534465182419407,
+   "es95_daily": 0.015438870027135787,
+   "worst_calendar_year": -0.14702351502687105,
+   "turnover_per_year": 1.1122837868562856
+  },
+  "equal_kill_dd": {
+   "days": 463.0,
+   "final_nav": 0.7478935608983154,
+   "cagr": -0.14624360448343343,
+   "ann_vol": 0.09914516382115146,
+   "sharpe": -1.7463936894637182,
+   "max_drawdown": -0.2713010203517645,
+   "var95_daily": 0.01138532229800493,
+   "es95_daily": 0.015046468533660188,
+   "worst_calendar_year": -0.14279479578701482,
+   "turnover_per_year": 3.1464434607564096
+  },
+  "equal_kill_cap": {
+   "days": 463.0,
+   "final_nav": 0.9398513795092551,
+   "cagr": -0.03319976418081616,
+   "ann_vol": 0.08122680532753054,
+   "sharpe": -0.6213096359990882,
+   "max_drawdown": -0.1707096121203776,
+   "var95_daily": 0.00818589338699538,
+   "es95_daily": 0.013119892655829713,
+   "worst_calendar_year": -0.0779652696651949,
+   "turnover_per_year": 1.9130743760277396
+  },
+  "inverse_vol_overlay_locked": {
+   "days": 463.0,
+   "final_nav": 0.8260039465399728,
+   "cagr": -0.0988121588064036,
+   "ann_vol": 0.10436307527052784,
+   "sharpe": -1.1362626364588582,
+   "max_drawdown": -0.26607647706571036,
+   "var95_daily": 0.010709727954358317,
+   "es95_daily": 0.014958688916112586,
+   "worst_calendar_year": -0.16275963837955842,
+   "turnover_per_year": 1.3143080659413713
+  },
+  "erc_live_from": {
+   "days": 240.0,
+   "final_nav": 1.0277471203128783,
+   "cagr": 0.029154511060962784,
+   "ann_vol": 0.09596778627199297,
+   "sharpe": 0.138787712802407,
+   "max_drawdown": -0.1214262958046578,
+   "var95_daily": 0.010041937777946153,
+   "es95_daily": 0.012751515623638188,
+   "worst_calendar_year": -0.008404535394808121,
+   "turnover_per_year": 1.9472466123585044
+  },
+  "erc_scb_late": {
+   "days": 463.0,
+   "final_nav": 0.8367151802523345,
+   "cagr": -0.09247032106852959,
+   "ann_vol": 0.10034967943586551,
+   "sharpe": -1.1159198699674926,
+   "max_drawdown": -0.2574090013720268,
+   "var95_daily": 0.010226890679608469,
+   "es95_daily": 0.01442513652002971,
+   "worst_calendar_year": -0.1730614642758358,
+   "turnover_per_year": 1.4145947156992031
+  },
+  "tdex_gold_60_40": {
+   "days": 463.0,
+   "final_nav": 1.2058415348630531,
+   "cagr": 0.10724662021391795,
+   "ann_vol": 0.07543283668817635,
+   "sharpe": 1.1233019320105537,
+   "max_drawdown": -0.059552005702264155,
+   "var95_daily": 0.007057555494411005,
+   "es95_daily": 0.009900245595694043,
+   "worst_calendar_year": -0.0005271086583408247,
+   "turnover_per_year": 0.7605914415305153
+  },
+  "tdex_cash_60_40": {
+   "days": 463.0,
+   "final_nav": 1.0344215285499367,
+   "cagr": 0.01859028751654046,
+   "ann_vol": 0.06997705164894823,
+   "sharpe": 0.012285686388718834,
+   "max_drawdown": -0.0860008372657678,
+   "var95_daily": 0.0064111746854498275,
+   "es95_daily": 0.009224247951696801,
+   "worst_calendar_year": -0.04275080770912032,
+   "turnover_per_year": 0.6736529067717615
+  },
+  "tdex_hold": {
+   "days": 463.0,
+   "final_nav": 1.0309590252756407,
+   "cagr": 0.016733152924524486,
+   "ann_vol": 0.116740611871856,
+   "sharpe": 0.02894175996228441,
+   "max_drawdown": -0.15129542248121053,
+   "var95_daily": 0.010810843743450427,
+   "es95_daily": 0.015453638967937541,
+   "worst_calendar_year": -0.0836589154725964,
+   "turnover_per_year": 0.5442764578833693
+  }
+ },
+ "calendar": {
+  "equal": [
+   {
+    "year": 2022,
+    "return": 0.008950452496741867,
+    "days": 20
+   },
+   {
+    "year": 2023,
+    "return": -0.15095421183834778,
+    "days": 243
+   },
+   {
+    "year": 2024,
+    "return": -0.004052764277383769,
+    "days": 200
+   }
+  ],
+  "inverse_vol": [
+   {
+    "year": 2022,
+    "return": 0.010140183489547372,
+    "days": 20
+   },
+   {
+    "year": 2023,
+    "return": -0.16275963837955842,
+    "days": 243
+   },
+   {
+    "year": 2024,
+    "return": -0.023324445013635398,
+    "days": 200
+   }
+  ],
+  "erc": [
+   {
+    "year": 2022,
+    "return": 0.010018141129927605,
+    "days": 20
+   },
+   {
+    "year": 2023,
+    "return": -0.1770305807990138,
+    "days": 243
+   },
+   {
+    "year": 2024,
+    "return": -0.008404535394809343,
+    "days": 200
+   }
+  ],
+  "min_variance": [
+   {
+    "year": 2022,
+    "return": 0.018577747154641333,
+    "days": 20
+   },
+   {
+    "year": 2023,
+    "return": -0.21603127971791136,
+    "days": 243
+   },
+   {
+    "year": 2024,
+    "return": -0.03221879764699087,
+    "days": 200
+   }
+  ],
+  "momentum_tilt": [
+   {
+    "year": 2022,
+    "return": 0.008238914080580084,
+    "days": 20
+   },
+   {
+    "year": 2023,
+    "return": -0.1844281832557919,
+    "days": 243
+   },
+   {
+    "year": 2024,
+    "return": -0.012092575710724862,
+    "days": 200
+   }
+  ],
+  "equal_lag0": [
+   {
+    "year": 2022,
+    "return": 0.008327290631040984,
+    "days": 21
+   },
+   {
+    "year": 2023,
+    "return": -0.15093017945043385,
+    "days": 243
+   },
+   {
+    "year": 2024,
+    "return": -0.00407595562162455,
+    "days": 200
+   }
+  ],
+  "equal_lag2": [
+   {
+    "year": 2022,
+    "return": 0.009739818289887792,
+    "days": 19
+   },
+   {
+    "year": 2023,
+    "return": -0.14702351502687105,
+    "days": 243
+   },
+   {
+    "year": 2024,
+    "return": -0.004370298221270219,
+    "days": 200
+   }
+  ],
+  "equal_kill_dd": [
+   {
+    "year": 2022,
+    "return": 0.008950452496741867,
+    "days": 20
+   },
+   {
+    "year": 2023,
+    "return": -0.13526078217265658,
+    "days": 243
+   },
+   {
+    "year": 2024,
+    "return": -0.14279479578701482,
+    "days": 200
+   }
+  ],
+  "equal_kill_cap": [
+   {
+    "year": 2022,
+    "return": 0.008950452496741867,
+    "days": 20
+   },
+   {
+    "year": 2023,
+    "return": -0.0779652696651949,
+    "days": 243
+   },
+   {
+    "year": 2024,
+    "return": 0.010280717064461431,
+    "days": 200
+   }
+  ],
+  "inverse_vol_overlay_locked": [
+   {
+    "year": 2022,
+    "return": 0.010140183489547372,
+    "days": 20
+   },
+   {
+    "year": 2023,
+    "return": -0.16275963837955842,
+    "days": 243
+   },
+   {
+    "year": 2024,
+    "return": -0.023324445013635398,
+    "days": 200
+   }
+  ],
+  "erc_live_from": [
+   {
+    "year": 2023,
+    "return": 0.03645806883765834,
+    "days": 40
+   },
+   {
+    "year": 2024,
+    "return": -0.008404535394808121,
+    "days": 200
+   }
+  ],
+  "erc_scb_late": [
+   {
+    "year": 2022,
+    "return": 0.010018141129927827,
+    "days": 20
+   },
+   {
+    "year": 2023,
+    "return": -0.1730614642758358,
+    "days": 243
+   },
+   {
+    "year": 2024,
+    "return": 0.0017866578262959454,
+    "days": 200
+   }
+  ],
+  "tdex_gold_60_40": [
+   {
+    "year": 2022,
+    "return": 0.011194301120109884,
+    "days": 20
+   },
+   {
+    "year": 2023,
+    "return": -0.0005271086583408247,
+    "days": 243
+   },
+   {
+    "year": 2024,
+    "return": 0.19312132025685558,
+    "days": 200
+   }
+  ],
+  "tdex_cash_60_40": [
+   {
+    "year": 2022,
+    "return": 0.0077020036365189615,
+    "days": 20
+   },
+   {
+    "year": 2023,
+    "return": -0.04275080770912032,
+    "days": 243
+   },
+   {
+    "year": 2024,
+    "return": 0.07235954045503457,
+    "days": 200
+   }
+  ],
+  "tdex_hold": [
+   {
+    "year": 2022,
+    "return": 0.013197815304898164,
+    "days": 20
+   },
+   {
+    "year": 2023,
+    "return": -0.0836589154725964,
+    "days": 243
+   },
+   {
+    "year": 2024,
+    "return": 0.11042697023409032,
+    "days": 200
+   }
+  ]
+ },
+ "breach": {
+  "equal": {
+   "breach_years": [],
+   "n_breach": 0,
+   "n_years": 3,
+   "partial_years": [
+    2022
+   ]
+  },
+  "inverse_vol": {
+   "breach_years": [],
+   "n_breach": 0,
+   "n_years": 3,
+   "partial_years": [
+    2022
+   ]
+  },
+  "erc": {
+   "breach_years": [],
+   "n_breach": 0,
+   "n_years": 3,
+   "partial_years": [
+    2022
+   ]
+  },
+  "min_variance": {
+   "breach_years": [],
+   "n_breach": 0,
+   "n_years": 3,
+   "partial_years": [
+    2022
+   ]
+  },
+  "momentum_tilt": {
+   "breach_years": [],
+   "n_breach": 0,
+   "n_years": 3,
+   "partial_years": [
+    2022
+   ]
+  },
+  "equal_lag0": {
+   "breach_years": [],
+   "n_breach": 0,
+   "n_years": 3,
+   "partial_years": [
+    2022
+   ]
+  },
+  "equal_lag2": {
+   "breach_years": [],
+   "n_breach": 0,
+   "n_years": 3,
+   "partial_years": [
+    2022
+   ]
+  },
+  "equal_kill_dd": {
+   "breach_years": [],
+   "n_breach": 0,
+   "n_years": 3,
+   "partial_years": [
+    2022
+   ]
+  },
+  "equal_kill_cap": {
+   "breach_years": [],
+   "n_breach": 0,
+   "n_years": 3,
+   "partial_years": [
+    2022
+   ]
+  },
+  "inverse_vol_overlay_locked": {
+   "breach_years": [],
+   "n_breach": 0,
+   "n_years": 3,
+   "partial_years": [
+    2022
+   ]
+  },
+  "erc_live_from": {
+   "breach_years": [],
+   "n_breach": 0,
+   "n_years": 2,
+   "partial_years": [
+    2023
+   ]
+  },
+  "erc_scb_late": {
+   "breach_years": [],
+   "n_breach": 0,
+   "n_years": 3,
+   "partial_years": [
+    2022
+   ]
+  },
+  "tdex_gold_60_40": {
+   "breach_years": [],
+   "n_breach": 0,
+   "n_years": 3,
+   "partial_years": [
+    2022
+   ]
+  },
+  "tdex_cash_60_40": {
+   "breach_years": [],
+   "n_breach": 0,
+   "n_years": 3,
+   "partial_years": [
+    2022
+   ]
+  },
+  "tdex_hold": {
+   "breach_years": [],
+   "n_breach": 0,
+   "n_years": 3,
+   "partial_years": [
+    2022
+   ]
+  }
+ },
+ "tracking_error": {
+  "equal": 0.09853268791589405,
+  "inverse_vol": 0.09382685630937922,
+  "erc": 0.09428477578095801,
+  "min_variance": 0.11021318026242967,
+  "momentum_tilt": 0.09448989451176813,
+  "equal_lag0": 0.09855936457525781,
+  "equal_lag2": 0.09857976615489425,
+  "equal_kill_dd": 0.09398969588450953,
+  "equal_kill_cap": 0.08771714678197357,
+  "inverse_vol_overlay_locked": 0.09382685630937922,
+  "erc_live_from": 0.09273902895103575,
+  "erc_scb_late": 0.09186375869171236,
+  "tdex_gold_60_40": 0.0,
+  "tdex_cash_60_40": 0.03723242096357595,
+  "tdex_hold": 0.06307956820552418
+ },
+ "risk_contribution": {
+  "erc": [
+   {
+    "symbol": "AIMCG.BK",
+    "weight": 0.08257071994384822,
+    "risk_contribution": 0.0662962870952249,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "BEM.BK",
+    "weight": 0.06965851810429316,
+    "risk_contribution": 0.06687701322112248,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "CKP.BK",
+    "weight": 0.047077513677618185,
+    "risk_contribution": 0.06659221118173714,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "CPNREIT.BK",
+    "weight": 0.09838805509345593,
+    "risk_contribution": 0.06657775481659979,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "EGCO.BK",
+    "weight": 0.07921518571332961,
+    "risk_contribution": 0.06674121860113118,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "EPG.BK",
+    "weight": 0.04248230491694609,
+    "risk_contribution": 0.06674417752050454,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "LPN.BK",
+    "weight": 0.07088755616827742,
+    "risk_contribution": 0.06672677135428279,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "MAJOR.BK",
+    "weight": 0.052041036524868224,
+    "risk_contribution": 0.06688381583704409,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "OR.BK",
+    "weight": 0.06736603173720238,
+    "risk_contribution": 0.06672983927068635,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "PROSPECT.BK",
+    "weight": 0.09413808511941942,
+    "risk_contribution": 0.06673018007955653,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "PTTGC.BK",
+    "weight": 0.056296684041473345,
+    "risk_contribution": 0.06672120332059854,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "ROJNA.BK",
+    "weight": 0.03965973148849537,
+    "risk_contribution": 0.06715826266240288,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "SPRIME.BK",
+    "weight": 0.10238367290753357,
+    "risk_contribution": 0.06607096895436722,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "TFM.BK",
+    "weight": 0.04812791414341337,
+    "risk_contribution": 0.06639213565122903,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "TTB.BK",
+    "weight": 0.04970699041982585,
+    "risk_contribution": 0.06675816043351254,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "AIMCG.BK",
+    "weight": 0.09139954522446564,
+    "risk_contribution": 0.07006079378449317,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "BEM.BK",
+    "weight": 0.060875363789374665,
+    "risk_contribution": 0.06877797738481797,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "CKP.BK",
+    "weight": 0.042430723496476766,
+    "risk_contribution": 0.06751533427249576,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "CPNREIT.BK",
+    "weight": 0.061030955212273995,
+    "risk_contribution": 0.06876583191522095,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "EGCO.BK",
+    "weight": 0.037894058045451706,
+    "risk_contribution": 0.06571290319037601,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "EPG.BK",
+    "weight": 0.034765209773273596,
+    "risk_contribution": 0.06042287023343123,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "LPN.BK",
+    "weight": 0.0929709573537203,
+    "risk_contribution": 0.06961732867221912,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "MAJOR.BK",
+    "weight": 0.04394734546922252,
+    "risk_contribution": 0.06581295539788264,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "OR.BK",
+    "weight": 0.04917201369379955,
+    "risk_contribution": 0.06611353778263021,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "PROSPECT.BK",
+    "weight": 0.15239238413825898,
+    "risk_contribution": 0.06877457600155452,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "PTTGC.BK",
+    "weight": 0.03242351553325477,
+    "risk_contribution": 0.0632028048698286,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "ROJNA.BK",
+    "weight": 0.0377507383275871,
+    "risk_contribution": 0.06434928753738012,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "SPRIME.BK",
+    "weight": 0.14237455381848194,
+    "risk_contribution": 0.06857630566167408,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "TFM.BK",
+    "weight": 0.04733057312456389,
+    "risk_contribution": 0.06477721900606956,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "TTB.BK",
+    "weight": 0.07324206299979451,
+    "risk_contribution": 0.06752027428992613,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   }
+  ],
+  "equal_kill_dd": [
+   {
+    "symbol": "AIMCG.BK",
+    "weight": 0.06666666666666668,
+    "risk_contribution": 0.044965381907666115,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "BEM.BK",
+    "weight": 0.06666666666666668,
+    "risk_contribution": 0.05890762355221257,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "CKP.BK",
+    "weight": 0.06666666666666668,
+    "risk_contribution": 0.09004214940491667,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "CPNREIT.BK",
+    "weight": 0.06666666666666668,
+    "risk_contribution": 0.03531781079357172,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "EGCO.BK",
+    "weight": 0.06666666666666668,
+    "risk_contribution": 0.04811441587825682,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "EPG.BK",
+    "weight": 0.06666666666666668,
+    "risk_contribution": 0.10368567834804224,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "LPN.BK",
+    "weight": 0.06666666666666668,
+    "risk_contribution": 0.05676550781797836,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "MAJOR.BK",
+    "weight": 0.06666666666666668,
+    "risk_contribution": 0.07989442466949075,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "OR.BK",
+    "weight": 0.06666666666666668,
+    "risk_contribution": 0.05752710328761448,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "PROSPECT.BK",
+    "weight": 0.06666666666666668,
+    "risk_contribution": 0.03741944484853115,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "PTTGC.BK",
+    "weight": 0.06666666666666668,
+    "risk_contribution": 0.07260292656719564,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "ROJNA.BK",
+    "weight": 0.06666666666666668,
+    "risk_contribution": 0.10770196075658776,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "SPRIME.BK",
+    "weight": 0.06666666666666668,
+    "risk_contribution": 0.03481988807673391,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "TFM.BK",
+    "weight": 0.06666666666666668,
+    "risk_contribution": 0.08893352214665338,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "TTB.BK",
+    "weight": 0.06666666666666668,
+    "risk_contribution": 0.08330216194454845,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "AIMCG.BK",
+    "weight": 0.06879997669394308,
+    "risk_contribution": 0.024629968109141302,
+    "date": "2024-10-30",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "BEM.BK",
+    "weight": 0.06792455384687707,
+    "risk_contribution": 0.05310180769008657,
+    "date": "2024-10-30",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "CKP.BK",
+    "weight": 0.06712357097747809,
+    "risk_contribution": 0.09302767312909602,
+    "date": "2024-10-30",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "CPNREIT.BK",
+    "weight": 0.0652227700940805,
+    "risk_contribution": 0.06131079731882054,
+    "date": "2024-10-30",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "EGCO.BK",
+    "weight": 0.0661655522306851,
+    "risk_contribution": 0.10217516829343982,
+    "date": "2024-10-30",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "EPG.BK",
+    "weight": 0.06430327121077517,
+    "risk_contribution": 0.10744449010064082,
+    "date": "2024-10-30",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "LPN.BK",
+    "weight": 0.062101580185095276,
+    "risk_contribution": 0.04268056107593418,
+    "date": "2024-10-30",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "MAJOR.BK",
+    "weight": 0.06914592472081539,
+    "risk_contribution": 0.07869057035970371,
+    "date": "2024-10-30",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "OR.BK",
+    "weight": 0.06131479914783365,
+    "risk_contribution": 0.0748935758713859,
+    "date": "2024-10-30",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "PROSPECT.BK",
+    "weight": 0.07131066666876598,
+    "risk_contribution": 0.01533210720810099,
+    "date": "2024-10-30",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "PTTGC.BK",
+    "weight": 0.05849157283515379,
+    "risk_contribution": 0.09750538107841408,
+    "date": "2024-10-30",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "ROJNA.BK",
+    "weight": 0.07312075245813403,
+    "risk_contribution": 0.12106502091594773,
+    "date": "2024-10-30",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "SPRIME.BK",
+    "weight": 0.06628626652279787,
+    "risk_contribution": 0.016825333260703772,
+    "date": "2024-10-30",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "TFM.BK",
+    "weight": 0.07353450566473971,
+    "risk_contribution": 0.06497701949735325,
+    "date": "2024-10-30",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "TTB.BK",
+    "weight": 0.06515423674282539,
+    "risk_contribution": 0.046340526091231155,
+    "date": "2024-10-30",
+    "when": "deepest_drawdown"
+   }
+  ],
+  "erc_scb_late": [
+   {
+    "symbol": "AIMCG.BK",
+    "weight": 0.08257071994384822,
+    "risk_contribution": 0.0662962870952249,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "BEM.BK",
+    "weight": 0.06965851810429316,
+    "risk_contribution": 0.06687701322112248,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "CKP.BK",
+    "weight": 0.047077513677618185,
+    "risk_contribution": 0.06659221118173714,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "CPNREIT.BK",
+    "weight": 0.09838805509345593,
+    "risk_contribution": 0.06657775481659979,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "EGCO.BK",
+    "weight": 0.07921518571332961,
+    "risk_contribution": 0.06674121860113118,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "EPG.BK",
+    "weight": 0.04248230491694609,
+    "risk_contribution": 0.06674417752050454,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "LPN.BK",
+    "weight": 0.07088755616827742,
+    "risk_contribution": 0.06672677135428279,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "MAJOR.BK",
+    "weight": 0.052041036524868224,
+    "risk_contribution": 0.06688381583704409,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "OR.BK",
+    "weight": 0.06736603173720238,
+    "risk_contribution": 0.06672983927068635,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "PROSPECT.BK",
+    "weight": 0.09413808511941942,
+    "risk_contribution": 0.06673018007955653,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "PTTGC.BK",
+    "weight": 0.056296684041473345,
+    "risk_contribution": 0.06672120332059854,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "ROJNA.BK",
+    "weight": 0.03965973148849537,
+    "risk_contribution": 0.06715826266240288,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "SCB.BK",
+    "weight": 0.0,
+    "risk_contribution": 0.0,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "SPRIME.BK",
+    "weight": 0.10238367290753357,
+    "risk_contribution": 0.06607096895436722,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "TFM.BK",
+    "weight": 0.04812791414341337,
+    "risk_contribution": 0.06639213565122903,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "TTB.BK",
+    "weight": 0.04970699041982585,
+    "risk_contribution": 0.06675816043351254,
+    "date": "2022-12-01",
+    "when": "start"
+   },
+   {
+    "symbol": "AIMCG.BK",
+    "weight": 0.08790385215139111,
+    "risk_contribution": 0.06554660221486534,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "BEM.BK",
+    "weight": 0.05903698120251873,
+    "risk_contribution": 0.06478912292455348,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "CKP.BK",
+    "weight": 0.04014545528005299,
+    "risk_contribution": 0.06335056996641032,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "CPNREIT.BK",
+    "weight": 0.05650737682262044,
+    "risk_contribution": 0.06426400892033775,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "EGCO.BK",
+    "weight": 0.03540825303071615,
+    "risk_contribution": 0.061633289711763746,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "EPG.BK",
+    "weight": 0.03417155010785565,
+    "risk_contribution": 0.056816672327131966,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "LPN.BK",
+    "weight": 0.08503112744944187,
+    "risk_contribution": 0.06522515461400986,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "MAJOR.BK",
+    "weight": 0.04166693838448325,
+    "risk_contribution": 0.06169066827147336,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "OR.BK",
+    "weight": 0.04744546408549924,
+    "risk_contribution": 0.0621021788556896,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "PROSPECT.BK",
+    "weight": 0.1457532402055181,
+    "risk_contribution": 0.064392086685966,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "PTTGC.BK",
+    "weight": 0.029662902427509952,
+    "risk_contribution": 0.059260393949961555,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "ROJNA.BK",
+    "weight": 0.03579222357167783,
+    "risk_contribution": 0.06041982194929373,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "SCB.BK",
+    "weight": 0.05491351399625188,
+    "risk_contribution": 0.06275676035923895,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "SPRIME.BK",
+    "weight": 0.1351373351836817,
+    "risk_contribution": 0.06419487162919076,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "TFM.BK",
+    "weight": 0.04553462294379237,
+    "risk_contribution": 0.06054537514600525,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   },
+   {
+    "symbol": "TTB.BK",
+    "weight": 0.06588916315698896,
+    "risk_contribution": 0.06301242247410836,
+    "date": "2024-08-06",
+    "when": "deepest_drawdown"
+   }
+  ]
+ }
+}

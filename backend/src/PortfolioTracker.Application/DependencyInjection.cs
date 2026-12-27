@@ -35,6 +35,7 @@ public static class DependencyInjection
         s.AddScoped<GetSummaryHandler>().AddScoped<GetAllocationHandler>()
          .AddScoped<GetHistoryHandler>().AddScoped<GetTopMoversHandler>().AddScoped<GetByPortfolioHandler>();
         s.AddScoped<GetRiskHandler>().AddScoped<IRiskEngine, PlainRiskEngine>();
+        s.AddScoped<PortfolioTracker.Application.Features.Research.GetWalkForwardHandler>();
         s.AddScoped<PreviewImportHandler>().AddScoped<CommitImportHandler>();
         return s;
     }

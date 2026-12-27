@@ -121,6 +121,18 @@ public static class ImportEndpoints
     }
 }
 
+public static class ResearchEndpoints
+{
+    // Read-only and exploratory. The client can narrow the dates and switch the kill-rule overlay on; it cannot send symbols,
+    // lag, costs, caps or limits (all fixed server-side in ResearchOptions).
+    public static void MapResearchEndpoints(this IEndpointRouteBuilder app)
+    {
+        var g = app.MapGroup("/api/research").RequireAuthorization();
+        g.MapGet("/walkforward", (DateOnly? from, DateOnly? to, DateOnly? maxDate, bool? overlay, PortfolioTracker.Application.Features.Research.GetWalkForwardHandler h, CancellationToken ct) =>
+            h.Handle(new PortfolioTracker.Application.Features.Research.WalkForwardQuery(from, to, maxDate, overlay ?? false), ct));
+    }
+}
+
 public static class RiskEndpoints
 {
     public static void MapRiskEndpoints(this IEndpointRouteBuilder app)

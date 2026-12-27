@@ -8,7 +8,9 @@ namespace PortfolioTracker.Application.Common.Finance;
 //  - CapWeights: water-filling (clip, hand the excess to the uncapped names pro rata, repeat)
 //  - MinVariance: FISTA on cov / mean(diag), fixed step 1 / trace, fixed iteration count, projection onto {0 <= w <= cap, sum w = 1}
 //    by 60-step bisection
-public sealed record StrategyParams(int FistaIterations = 5000, int SkipDays = 21, double TiltStrength = 0.5);
+// MaxFistaResidual: null = unchecked (research/parity runs). The app sets it when the universe is the user's own: FISTA's step 1 / trace
+// is only guaranteed safe when trace >= 2 * lambda_max, so after the fixed iterations the projected-gradient residual must be small.
+public sealed record StrategyParams(int FistaIterations = 5000, int SkipDays = 21, double TiltStrength = 0.5, double? MaxFistaResidual = null);
 
 public static class Strategies
 {
@@ -22,7 +24,7 @@ public static class Strategies
             "equal" => Equal(block, cap),
             "inverse_vol" => InverseVol(block, cap),
             "erc" => Erc(block, cap),
-            "min_variance" => MinVariance(block, cap, p.FistaIterations),
+            "min_variance" => MinVariance(block, cap, p.FistaIterations, p.MaxFistaResidual),
             "momentum_tilt" => MomentumTilt(block, cap, p.SkipDays, p.TiltStrength),
             _ => throw new ArgumentException($"unknown strategy '{strategy}'", nameof(strategy)),
         };
@@ -85,6 +87,8 @@ public static class Strategies
     {
         var cov = PortfolioRiskMath.Covariance(block);
         var n = cov.GetLength(0);
+        for (var i = 0; i < n; i++)
+            if (!(cov[i, i] > 0.0) || !double.IsFinite(cov[i, i])) throw new ArgumentException("a stock has zero or undefined variance in the window");
         return CapWeights(Enumerable.Range(0, n).Select(i => 1.0 / Math.Sqrt(cov[i, i])).ToArray(), cap);
     }
 
@@ -92,7 +96,7 @@ public static class Strategies
         CapWeights(RiskMath.ErcWeights(PortfolioRiskMath.Covariance(block)), cap);
 
     // FISTA with a fixed step 1 / trace(sigma) on f(w) = w' sigma w (gradient 2 sigma w), sigma scaled to mean(diag) = 1.
-    public static double[] MinVariance(double[,] block, double cap, int iterations = 5000)
+    public static double[] MinVariance(double[,] block, double cap, int iterations = 5000, double? maxResidual = null)
     {
         var sigma = PortfolioRiskMath.Covariance(block);
         var n = sigma.GetLength(0);
@@ -119,6 +123,20 @@ public static class Strategies
             for (var i = 0; i < n; i++) y[i] = xNew[i] + mom * (xNew[i] - x[i]);
             x = xNew;
             t = tNew;
+        }
+        if (maxResidual is { } tol)
+        {
+            // Fixed point of the projected gradient step: x = P(x - step * grad f(x)). The residual is 0 at the optimum.
+            for (var i = 0; i < n; i++)
+            {
+                var row = 0.0;
+                for (var j = 0; j < n; j++) row += sigma[i, j] * x[j];
+                arg[i] = x[i] - step * (2.0 * row);
+            }
+            var proj = ProjectCappedSimplex(arg, cap);
+            var residual = 0.0;
+            for (var i = 0; i < n; i++) residual = Math.Max(residual, Math.Abs(x[i] - proj[i]));
+            if (!(residual <= tol)) throw new InvalidOperationException($"min-variance did not converge (residual {residual:E2})");
         }
         return x;
     }

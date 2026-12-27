@@ -43,6 +43,7 @@ public sealed class WalkForwardResult
     public required bool[] InCash { get; init; }
     public required List<(DateOnly Date, double[] Weights)> Weights { get; init; }   // target weights at each execution date
     public required List<string> Events { get; init; }
+    public required double[][] Held { get; init; }          // drifted weights at each live close, after any trade (as fractions of NAV)
     public required string[] Symbols { get; init; }
 }
 
@@ -100,6 +101,7 @@ public static class WalkForward
         var pending = new List<(int At, double[] Target)>();
         var outDates = new List<DateOnly>();
         var outNav = new List<double>(); var outTurn = new List<double>(); var outCost = new List<double>(); var outCash = new List<bool>();
+        var outHeld = new List<double[]>();
         var wRows = new List<(DateOnly, double[])>();
         var events = new List<string>();
 
@@ -172,6 +174,7 @@ public static class WalkForward
                     for (var k = 0; k < o.Lookback; k++)
                         for (var c = 0; c < ok.Count; c++) block[k, c] = R[i - o.Lookback + 1 + k, ok[c]];
                     var w = Strategies.Weights(strategy, block, o.MaxWeight, o.Params);
+                    if (w.Any(v => !double.IsFinite(v))) throw new InvalidOperationException($"{strategy} produced non-finite weights on {t:yyyy-MM-dd}");
                     var target = new double[nAssets];
                     for (var c = 0; c < ok.Count; c++) target[ok[c]] = w[c];
                     pending.Add((i + o.Lag, target));
@@ -186,13 +189,14 @@ public static class WalkForward
             if (live)
             {
                 outDates.Add(t); outNav.Add(nav); outTurn.Add(traded); outCost.Add(cost); outCash.Add(h.Sum() < 1e-9);
+                outHeld.Add((double[])h.Clone());
             }
         }
 
         return new WalkForwardResult
         {
             Dates = outDates.ToArray(), Nav = outNav.ToArray(), Turnover = outTurn.ToArray(), Cost = outCost.ToArray(),
-            InCash = outCash.ToArray(), Weights = wRows, Events = events, Symbols = prices.Symbols,
+            InCash = outCash.ToArray(), Weights = wRows, Events = events, Symbols = prices.Symbols, Held = outHeld.ToArray(),
         };
     }
 
@@ -225,6 +229,7 @@ public static class WalkForward
         double nav = 1.0;
         var h = new double[n];
         var outNav = new double[dates.Length]; var outTurn = new double[dates.Length]; var outCost = new double[dates.Length];
+        var outHeld = new double[dates.Length][];
         for (var i = 0; i < dates.Length; i++)
         {
             double traded = 0.0, cost = 0.0;
@@ -242,13 +247,13 @@ public static class WalkForward
                 nav *= 1.0 - cost;
                 h = (double[])target.Clone();
             }
-            outNav[i] = nav; outTurn[i] = traded; outCost[i] = cost;
+            outNav[i] = nav; outTurn[i] = traded; outCost[i] = cost; outHeld[i] = (double[])h.Clone();
         }
         return new WalkForwardResult
         {
             Dates = dates, Nav = outNav, Turnover = outTurn, Cost = outCost, InCash = new bool[dates.Length],
             Weights = new List<(DateOnly, double[])> { (dates[0], (double[])target.Clone()) }, Events = new List<string>(),
-            Symbols = prices.Symbols,
+            Symbols = prices.Symbols, Held = outHeld,
         };
     }
 }
