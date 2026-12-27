@@ -1,0 +1,5 @@
+quant/data/*.csv -text
+quant/data/MANIFEST.sha256 -text
+quant/config/*.json -text
+quant/locks/* -text
+quant/golden/* -text

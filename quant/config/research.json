@@ -1,0 +1,81 @@
+{
+  "_comment": "Pinned BEFORE any train result exists. Do not edit after the first run_train; changes must be logged in quant/locks/trials.jsonl.",
+  "thesis": "Risk-based weights (inverse-vol, ERC, min-variance) reduce max drawdown and expected shortfall versus equal weight after costs, without a material loss of Sharpe, for a concentrated Thai-equity portfolio.",
+  "thesis_confirmed_by_user": false,
+  "primary_config": "erc",
+  "primary_metric": "max_drawdown_and_es_vs_equal_weight_after_costs",
+  "split": {
+    "train_start": "2021-11-01",
+    "train_end": "2024-10-31",
+    "test_start": "2024-11-01",
+    "test_end": "2026-12-24"
+  },
+  "universe": {
+    "prices_file": "quant/data/prices.csv",
+    "min_names": 5,
+    "max_weight": 0.2,
+    "incomplete_history": "exclude",
+    "required_window": "train_start..test_end",
+    "force_include": [],
+    "force_exclude": [],
+    "_note": "General rule: a symbol whose price history does not cover the window is left out, with a message naming the dates. Per-symbol overrides (force_include/force_exclude) and incomplete_history='enter_when_available' are explicit user choices and are recorded in the report."
+  },
+  "walkforward": {
+    "lookback_days": 252,
+    "rebalance": "month_end",
+    "execution": "decide at close t using data <= t; new weights earn returns from t+1; costs charged at close t on traded value",
+    "weights_drift_between_rebalances": true
+  },
+  "costs": {
+    "bps_per_side": 20,
+    "stress_multiplier": 2
+  },
+  "risk_free_annual": 0.02,
+  "annualization_days": 252,
+  "strategies": {
+    "equal": {},
+    "inverse_vol": {},
+    "erc": {},
+    "min_variance": {
+      "fista_iterations": 5000
+    },
+    "momentum_tilt": {
+      "base": "erc",
+      "skip_days": 21,
+      "tilt_strength": 0.5
+    }
+  },
+  "risk_limits": {
+    "var_es_alpha": 0.95,
+    "calendar_year_loss_cap": 0.25,
+    "kill_rule": {
+      "action": "go_to_cash",
+      "max_drawdown_from_peak": null,
+      "cooldown_trading_days": 21,
+      "reentry": "next_rebalance_after_cooldown",
+      "note": "max_drawdown_from_peak is set from the TRAIN window only, then frozen before the test run"
+    }
+  },
+  "benchmark": {
+    "symbol": "TDEX.BK",
+    "file": "quant/data/benchmark.csv",
+    "note": "investable SET50 ETF; separate file/hash so prices.csv is untouched"
+  },
+  "gold": {
+    "file": "quant/data/gold_th.csv",
+    "price": "bar_buy",
+    "note": "Thai gold bar 96.5% buy-back price (THB per baht-weight), last announcement of each day, Gold Traders Association via public history pages; script backend_py/scripts/fetch_gold_th.py"
+  },
+  "baselines": {
+    "primary_60_40": "tdex_gold",
+    "list": {
+      "equal_weight": "strategy 'equal' on the same universe (see strategies)",
+      "tdex_gold_60_40": {"TDEX.BK": 0.6, "GOLD_TH": 0.4},
+      "tdex_cash_60_40": {"TDEX.BK": 0.6, "CASH": 0.4},
+      "tdex_hold": {"TDEX.BK": 1.0}
+    },
+    "cash_annual": 0.02,
+    "_note": "60/40 stock/gold is the primary 60/40 (organizer allowed an index instead of a bond ETF; no Thai bond index available; gold is held in the owner's portfolio). 60/40 with 2% cash is a sensitivity. Locked before the test run."
+  },
+  "extra_lag_days": 1
+}
