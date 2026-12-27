@@ -128,6 +128,16 @@ docker-compose.*.local.yml
 .docker/
 docker-data/
 data/
+# research data that must travel with the repo (hash-pinned); raw downloads stay ignored
+!quant/data/
+quant/data/*
+!quant/data/prices.csv
+!quant/data/MANIFEST.sha256
+!quant/data/benchmark.csv
+!quant/data/BENCHMARK_MANIFEST.sha256
+!quant/data/gold_th.csv
+!quant/data/gold_th_daily.csv
+!quant/data/GOLD_MANIFEST.sha256
 volumes/
 *.pid
 
