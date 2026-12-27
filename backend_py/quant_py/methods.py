@@ -33,6 +33,11 @@ def historical_var_es(returns: np.ndarray, alpha: float = 0.95) -> tuple[float, 
     return float(-worst[-1]), float(-worst.mean())
 
 
+# Armijo test slack: near the optimum f changes by less than float resolution (~1e-16 * |f|), so a strict decrease test would
+# reject good Newton steps and stall just above `tol`. Same constant in C# (RiskMath).
+_F_SLACK = 1e-12
+
+
 def erc_weights(cov: np.ndarray, tol: float = 1e-10, max_iter: int = 10_000) -> np.ndarray:
     """Equal-risk-contribution (risk parity), long-only, fully invested.
 
@@ -70,7 +75,7 @@ def erc_weights(cov: np.ndarray, tol: float = 1e-10, max_iter: int = 10_000) -> 
             return x / x.sum()
         step = np.linalg.solve(sigma + np.diag(1.0 / (n * x * x)), -g)
         t, fx, slope = 1.0, f(x), g @ step
-        while np.any(x + t * step <= 0.0) or f(x + t * step) > fx + 1e-4 * t * slope:
+        while np.any(x + t * step <= 0.0) or f(x + t * step) > fx + 1e-4 * t * slope + _F_SLACK:
             t *= 0.5
             if t < 1e-16:
                 raise RuntimeError("line search failed")
