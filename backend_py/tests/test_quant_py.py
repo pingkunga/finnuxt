@@ -33,9 +33,10 @@ class LoaderTests(unittest.TestCase):
         w = loader.window(p, str(p.index[1].date()), str(p.index[2].date()))
         self.assertEqual(len(w), 2)
 
-    def test_select_universe_excludes_scb_by_default(self):
+    def test_select_universe_has_no_hard_coded_exclusion(self):
         p = pd.DataFrame({"A": [1.0], "SCB.BK": [1.0]})
-        self.assertEqual(list(loader.select_universe(p).columns), ["A"])
+        self.assertEqual(list(loader.select_universe(p).columns), ["A", "SCB.BK"])
+        self.assertEqual(list(loader.select_universe(p, exclude=("SCB.BK",)).columns), ["A"])
 
 
 class MetricsTests(unittest.TestCase):

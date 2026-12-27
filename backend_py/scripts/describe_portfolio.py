@@ -24,7 +24,7 @@ def main() -> None:
     a = ap.parse_args()
 
     prices = loader.read_prices(a.prices)
-    exclude = () if a.include_scb else loader.DEFAULT_EXCLUDE
+    exclude = () if a.include_scb else ("SCB.BK",)   # descriptive script keeps its historical default; research uses build_universe()
     prices = loader.window(loader.select_universe(prices, exclude=exclude), a.train_start, a.train_end)
     rets = loader.complete_cases(loader.simple_returns(prices))
 
