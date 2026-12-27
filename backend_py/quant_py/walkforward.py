@@ -1,0 +1,138 @@
+"""Walk-forward simulation with no look-ahead.
+
+Timeline convention (pinned in quant/config/research.json):
+- At the close of day t the strategy sees returns up to and including t, picks target weights, and trades at that close.
+- The new weights earn returns from t+1. Transaction cost = bps_per_side * traded value, charged at close t.
+- Between rebalances weights drift with prices (they are NOT reset daily). Turnover = sum |target - drifted|.
+- A name is eligible at a rebalance only if it has `lookback` consecutive finite returns ending at t (point-in-time; a stock
+  that lists/gets data late enters when it has enough history, nothing is back-filled).
+- Optional kill rule (drawdown from the live peak) and calendar-year loss cap are evaluated at the close of t and act from
+  t+1 (go to cash). Both are inputs, off by default.
+Metrics start at the first live rebalance (the warm-up before it is flat cash and not reported).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+import pandas as pd
+
+from .loader import simple_returns
+from .strategies import STRATEGIES
+
+
+@dataclass
+class KillRule:
+    max_drawdown: float | None = None      # e.g. 0.30: go to cash when NAV is 30% below its live peak
+    cooldown_days: int = 21                # stay in cash at least this many trading days
+    calendar_year_cap: float | None = 0.25 # go to cash for the rest of the calendar year if YTD return <= -cap
+
+
+@dataclass
+class WalkForwardResult:
+    nav: pd.Series                         # NAV from the first live rebalance (starts at 1.0)
+    daily_return: pd.Series
+    turnover: pd.Series                    # traded value / NAV at each trade date (0 otherwise)
+    cost: pd.Series                        # fraction of NAV paid in cost
+    weights: pd.DataFrame                  # target weights at each trade date (index = date)
+    in_cash: pd.Series                     # True while the kill rule / year cap holds the book in cash
+    events: list[str] = field(default_factory=list)
+
+
+def month_end_dates(index: pd.DatetimeIndex) -> set[pd.Timestamp]:
+    s = pd.Series(index, index=index)
+    return set(s.groupby([index.year, index.month]).max())
+
+
+def run_walkforward(prices: pd.DataFrame, strategy: str, *, lookback: int = 252, max_weight: float = 0.20, min_names: int = 5,
+                    bps_per_side: float = 20.0, rebalance: str = "month_end", kill: KillRule | None = None,
+                    extra_lag: int = 0, strategy_params: dict | None = None, end: str | None = None) -> WalkForwardResult:
+    """Simulate `strategy` on wide adj-close `prices` (DatetimeIndex sorted, NaN where a symbol has no price).
+
+    `end`: refuse prices after this date (pass the locked train end so train runs can never read test data).
+    `extra_lag`: assignment's shift test - the weights decided at t are applied `extra_lag` more days late.
+    `rebalance`: "month_end" or "daily" (daily is only for the reduction test).
+    """
+    if end is not None and prices.index.max() > pd.Timestamp(end):
+        raise ValueError(f"prices extend past the allowed end {end}: truncate before calling")
+    fn = STRATEGIES[strategy]
+    params = strategy_params or {}
+    rets = simple_returns(prices)
+    R = rets.to_numpy(dtype=float)
+    dates = rets.index
+    n_days, n_assets = R.shape
+    cost_rate = bps_per_side / 10_000.0
+    rebal = set(dates) if rebalance == "daily" else month_end_dates(dates)
+
+    nav, peak = 1.0, 1.0
+    h = np.zeros(n_assets)                 # drifted weights as fractions of NAV (cash = 1 - sum)
+    live = False
+    in_cash = False
+    cash_until: pd.Timestamp | None = None
+    cooldown_left = 0
+    year_start_nav = 1.0
+    cur_year = None
+    pending: list[tuple[int, np.ndarray]] = []   # (apply_at_index, target) for extra_lag > 0
+    out_nav, out_turn, out_cost, out_cash = [], [], [], []
+    w_rows, w_index, events = [], [], []
+
+    for i, t in enumerate(dates):
+        if live:
+            if t.year != cur_year:
+                year_start_nav, cur_year = nav, t.year   # NAV at the previous calendar year's last close
+            r = np.nan_to_num(R[i], nan=0.0)
+            port_ret = float(h @ r)
+            nav *= 1.0 + port_ret
+            h = h * (1.0 + r) / (1.0 + port_ret)
+            peak = max(peak, nav)
+
+        target: np.ndarray | None = None
+        # 1) forced de-risking, decided at close t, acts from t+1
+        if live and not in_cash and kill is not None:
+            dd_hit = kill.max_drawdown is not None and nav / peak - 1.0 <= -kill.max_drawdown
+            yr_hit = kill.calendar_year_cap is not None and nav / year_start_nav - 1.0 <= -kill.calendar_year_cap
+            if dd_hit or yr_hit:
+                target = np.zeros(n_assets)
+                in_cash, cooldown_left = True, kill.cooldown_days
+                cash_until = pd.Timestamp(year=t.year + 1, month=1, day=1) if yr_hit else None
+                events.append(f"{t.date()} {'calendar-year cap' if yr_hit else 'drawdown'} -> cash")
+        elif in_cash:
+            cooldown_left -= 1
+        # 2) scheduled rebalance
+        can_trade = (not in_cash) or (cooldown_left <= 0 and (cash_until is None or t >= cash_until))
+        if target is None and t in rebal and can_trade and i - lookback + 1 >= 0:
+            block = R[i - lookback + 1: i + 1]
+            ok = np.isfinite(block).all(axis=0)
+            if ok.sum() >= min_names:
+                target = np.zeros(n_assets)
+                target[ok] = fn(block[:, ok], max_weight, **params)
+                if in_cash:
+                    in_cash, cash_until, peak = False, None, nav
+                    events.append(f"{t.date()} re-enter")
+        if target is not None and extra_lag > 0 and live and not (kill is not None and in_cash):
+            pending.append((i + extra_lag, target))   # shift test: act on the decision `extra_lag` days late
+            target = None
+        due = [p for p in pending if p[0] == i]
+        if due:
+            target = due[-1][1]
+        pending = [p for p in pending if p[0] > i]
+
+        traded = cost = 0.0
+        if target is not None:
+            if not live:
+                live, nav, peak, cur_year, year_start_nav = True, 1.0, 1.0, t.year, 1.0
+            traded = float(np.abs(target - h).sum())
+            cost = cost_rate * traded
+            nav *= 1.0 - cost
+            h = target.copy()
+            w_index.append(t)
+            w_rows.append(target)
+        if live:
+            out_nav.append(nav); out_turn.append(traded); out_cost.append(cost); out_cash.append(in_cash)
+
+    live_dates = dates[len(dates) - len(out_nav):]
+    nav_s = pd.Series(out_nav, index=live_dates)
+    return WalkForwardResult(
+        nav=nav_s, daily_return=nav_s.pct_change().fillna(nav_s.iloc[0] - 1.0) if len(nav_s) else nav_s,
+        turnover=pd.Series(out_turn, index=live_dates), cost=pd.Series(out_cost, index=live_dates),
+        weights=pd.DataFrame(w_rows, index=w_index, columns=prices.columns), in_cash=pd.Series(out_cash, index=live_dates), events=events)
