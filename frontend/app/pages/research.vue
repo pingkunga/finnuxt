@@ -1,0 +1,3 @@
+<template>
+  <ResearchView />
+</template>

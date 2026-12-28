@@ -13,6 +13,7 @@
     "dashboard": "Overview",
     "update": "Update",
     "risk": "Risk",
+    "research": "Research",
     "accounts": "Accounts",
     "import": "Import",
     "language": "Language",
@@ -330,5 +331,50 @@
     "engineCompare": "Engine comparison",
     "engineCompareNote": "Every engine receives the same returns and weights. Differences are against the hand-written engine, in percentage points.",
     "unavailable": "Not available"
+  },
+  "research": {
+    "title": "Walk-forward experiment",
+    "subtitle": "Monthly reweighting using only data before each rebalance, net of costs, against baselines",
+    "exploratory": "Exploratory run, not the locked test result",
+    "overlay": "Kill rule on",
+    "overlayHint": "Go to cash on drawdown / annual loss cap",
+    "limitsTitle": "Limits",
+    "lockedLimits": "Limits locked from the train window",
+    "mddLimit": "MDD",
+    "esLimit": "Daily ES95",
+    "capLimit": "Annual loss cap",
+    "universeMatch": "Universe matches the locked one",
+    "universeMismatch": "Universe differs from the locked one; limits are reference only",
+    "myMdd": "Max MDD I accept (%)",
+    "myEs": "Max daily ES95 (%)",
+    "myLimitHint": "Stored in this browser only; empty = not set",
+    "navTitle": "Value index (starts at 1.0)",
+    "metrics": "Metrics",
+    "assumptions": "Trade lag {lag} day(s) · cost {bps} bps per side",
+    "strategy": "Strategy",
+    "turnover": "Turnover/yr",
+    "worstYear": "Worst year %",
+    "capBreach": "Years over cap",
+    "baseline": "baseline",
+    "bestBaseline": "best baseline",
+    "unavailable": "Unavailable",
+    "limitNote": "Red = beyond a limit (locked or yours). TE = tracking error vs the best baseline",
+    "riskContribution": "ERC risk contribution",
+    "weight": "Weight",
+    "rc": "Risk",
+    "when": {
+      "start": "Start",
+      "deepest_drawdown": "Deepest drawdown"
+    },
+    "names": {
+      "equal": "Equal weight",
+      "inverse_vol": "Inverse-vol",
+      "erc": "ERC",
+      "min_variance": "Min-variance",
+      "momentum_tilt": "Momentum tilt",
+      "tdex_gold_60_40": "60/40 TDEX+gold",
+      "tdex_cash_60_40": "60/40 TDEX+cash",
+      "tdex_hold": "TDEX hold"
+    }
   }
 }

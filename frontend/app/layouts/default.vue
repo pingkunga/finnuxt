@@ -8,6 +8,7 @@ const links = computed(() => [
   { label: t('nav.dashboard'), icon: 'i-lucide-layout-dashboard', to: '/' },
   { label: t('nav.update'), icon: 'i-lucide-table', to: '/update' },
   { label: t('nav.risk'), icon: 'i-lucide-shield-alert', to: '/risk' },
+  { label: t('nav.research'), icon: 'i-lucide-flask-conical', to: '/research' },
   { label: t('nav.accounts'), icon: 'i-lucide-landmark', to: '/portfolios' },
   { label: t('nav.import'), icon: 'i-lucide-upload', to: '/import' }
 ].map(l => ({ ...l, active: l.to === '/' ? route.path === '/' : route.path.startsWith(l.to) })))

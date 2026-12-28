@@ -13,6 +13,7 @@
     "dashboard": "ภาพรวม",
     "update": "อัปเดตยอด",
     "risk": "ความเสี่ยง",
+    "research": "งานวิจัย",
     "accounts": "บัญชี",
     "import": "นำเข้าข้อมูล",
     "language": "ภาษา",
@@ -330,5 +331,50 @@
     "engineCompare": "เปรียบเทียบวิธีคำนวณ",
     "engineCompareNote": "ทุกวิธีได้รับ returns และน้ำหนักชุดเดียวกัน ความต่างเทียบกับวิธีที่เขียนเอง หน่วยเป็นจุดเปอร์เซ็นต์",
     "unavailable": "ไม่พร้อมใช้งาน"
+  },
+  "research": {
+    "title": "ทดลอง walk-forward",
+    "subtitle": "ปรับน้ำหนักรายเดือนด้วยข้อมูลก่อนวันปรับเท่านั้น หักต้นทุน เทียบ baseline",
+    "exploratory": "ผลสำรวจ ไม่ใช่ผล test ที่ล็อกไว้",
+    "overlay": "เปิด kill rule",
+    "overlayHint": "หยุดถือเมื่อ drawdown/ขาดทุนรายปีเกินเพดาน",
+    "limitsTitle": "Limit",
+    "lockedLimits": "Limit ที่ล็อกจากช่วง train",
+    "mddLimit": "MDD",
+    "esLimit": "ES95 รายวัน",
+    "capLimit": "เพดานขาดทุนรายปี",
+    "universeMatch": "ชุดหุ้นตรงกับที่ล็อก",
+    "universeMismatch": "ชุดหุ้นต่างจากที่ล็อก limit เป็นค่าอ้างอิง",
+    "myMdd": "MDD สูงสุดที่ยอมรับ (%)",
+    "myEs": "ES95 รายวันสูงสุด (%)",
+    "myLimitHint": "เก็บในเบราว์เซอร์นี้เท่านั้น ว่าง = ไม่ตั้ง",
+    "navTitle": "ดัชนีมูลค่า (เริ่มที่ 1.0)",
+    "metrics": "ตัวชี้วัด",
+    "assumptions": "ซื้อขายล่าช้า {lag} วัน · ต้นทุน {bps} bps ต่อข้าง",
+    "strategy": "กลยุทธ์",
+    "turnover": "Turnover/ปี",
+    "worstYear": "ปีแย่สุด %",
+    "capBreach": "ปีเกินเพดาน",
+    "baseline": "baseline",
+    "bestBaseline": "baseline ที่ดีสุด",
+    "unavailable": "ไม่พร้อมใช้งาน",
+    "limitNote": "ตัวแดง = เกิน limit (ที่ล็อกหรือที่คุณตั้ง) TE = tracking error เทียบ baseline ที่ดีสุด",
+    "riskContribution": "สัดส่วนความเสี่ยงของ ERC",
+    "weight": "น้ำหนัก",
+    "rc": "ความเสี่ยง",
+    "when": {
+      "start": "วันเริ่ม",
+      "deepest_drawdown": "วัน drawdown ลึกสุด"
+    },
+    "names": {
+      "equal": "Equal weight",
+      "inverse_vol": "Inverse-vol",
+      "erc": "ERC",
+      "min_variance": "Min-variance",
+      "momentum_tilt": "Momentum tilt",
+      "tdex_gold_60_40": "60/40 TDEX+ทอง",
+      "tdex_cash_60_40": "60/40 TDEX+เงินสด",
+      "tdex_hold": "TDEX ถือเฉยๆ"
+    }
   }
 }
