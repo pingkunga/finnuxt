@@ -32,6 +32,10 @@ services:
       Database__MigrateOnStartup: "true"
       Auth__AllowRegistration: ${ALLOW_REGISTRATION:-true}
       Auth__InviteCode: ${INVITE_CODE:-}
+      # Risk page: Python (numpy/scipy) engine lives in the quant-py sidecar; if it is down only that engine is "unavailable".
+      Quant__PythonUrl: http://quant-py:8000
+      # Optional: cap the last price date the risk page may use (research/demo deployments). Empty = no cap.
+      Risk__MaxPriceDate: ${RISK_MAX_PRICE_DATE:-}
     depends_on:
       db:
         condition: service_healthy
@@ -46,6 +50,18 @@ services:
       timeout: 3s
       retries: 20
       start_period: 10s
+
+  # Python calculation sidecar (numbers in, numbers out). Internal network only: no ports published, no DB access.
+  quant-py:
+    build:
+      context: ../backend_py
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz')"]
+      interval: 10s
+      timeout: 3s
+      retries: 6
 
   web:
     build:
