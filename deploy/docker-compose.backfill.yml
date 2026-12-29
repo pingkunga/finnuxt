@@ -1,0 +1,45 @@
+# Test + demo stack on the backfilled data (override of docker-compose.yml). Self-contained: its own
+# Postgres container + named volume, no dependency on the old `pt-backfill-pg` container or an external network.
+#
+# 1) Make a seed from the backfill copy (once; the file holds personal data -> deploy/demo/ is git-ignored):
+#      mkdir -p deploy/demo
+#      docker exec pt-backfill-pg pg_dump -U portfolio -d portfolio_backfill_dev --no-owner --no-privileges > deploy/demo/seed.sql
+#    For the instructors' demo, sanitize the seed first (APlan_PortRisk.md §6.2: no real email / password hash /
+#    refresh tokens / baht amounts / estimated positions) — do NOT hand out the raw seed.
+# 2) Start (the seed loads only into an EMPTY volume; reset with `down -v` to reload):
+#      docker compose -p ptbackfill -f deploy/docker-compose.yml -f deploy/docker-compose.backfill.yml --env-file deploy/.env up -d --build
+# 3) Open http://localhost:8081 (the normal stack stays on WEB_PORT/8080).
+# Stop (keeps data):  docker compose -p ptbackfill -f deploy/docker-compose.yml -f deploy/docker-compose.backfill.yml --env-file deploy/.env down
+#
+# Images (tagged :dev, separate from the normal stack's :latest):
+#   docker build -f deploy/backend.Dockerfile -t portfolio-risk-api:dev backend
+#   docker build -f backend_py/Dockerfile -t portfolio-risk-quantpy:dev backend_py
+#   web is built by `up --build`.
+# Do not commit this file unless you intend to ship the demo setup.
+services:
+  db:
+    environment:
+      POSTGRES_DB: portfolio_backfill_dev
+    volumes:
+      - backfill_pgdata:/var/lib/postgresql
+      - ./demo/seed.sql:/docker-entrypoint-initdb.d/10-seed.sql:ro
+  api:
+    image: portfolio-risk-api:dev          # built from ./backend (tagged separately so the normal stack's :latest is untouched)
+    build: !reset null
+    environment:
+      # research/demo guard: the risk page never reads prices after the training window. Override/disable with
+      # RISK_MAX_PRICE_DATE (RISK_MAX_PRICE_DATE= to remove the cap; unset keeps 2024-10-31).
+      Risk__MaxPriceDate: ${RISK_MAX_PRICE_DATE-2024-10-31}
+      ConnectionStrings__Default: Host=db;Port=5432;Database=portfolio_backfill_dev;Username=${POSTGRES_USER:-portfolio};Password=${POSTGRES_PASSWORD}
+      Database__MigrateOnStartup: "false"   # the seed already carries the schema; flip to "true" only after adding migrations
+      Auth__AllowRegistration: "false"
+  quant-py:
+    image: portfolio-risk-quantpy:dev      # built from ./backend_py
+    build: !reset null
+  web:
+    image: portfolio-risk-web:dev          # built by `up --build` from ./frontend
+    ports: !override
+      - "8081:80"
+
+volumes:
+  backfill_pgdata:
