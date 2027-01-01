@@ -1,10 +1,10 @@
-# Portfolio Tracker (V2 – Simple Core)
+# Portfolio Tracker (V2)
 
 A personal finance web app that replaces a manual Excel portfolio tracker. The pitch:
 
 > **Set up once → update your balances monthly in one table → see your Net Worth.**
 
-This folder is a from-scratch rebuild, organised as **vertical slice architecture** on both backend and frontend. Only the "Simple Core" is built; advanced features are deferred (see [Status](#status)).
+This folder is a from-scratch rebuild, organised as **vertical slice architecture** on both backend and frontend. It started as the "Simple Core" and now also includes gold savings, market-price sync, and the Risk and Research pages (see [Status](#status)).
 
 ## Features
 
@@ -16,12 +16,17 @@ This folder is a from-scratch rebuild, organised as **vertical slice architectur
 | **History** | Per-asset list of past entries with change vs. previous; delete a wrongly entered row (reports how many later entries may be affected) |
 | **Dashboard** | Net Worth, change vs. last month, unrealized gain, projected annual income, net-worth line chart, allocation donut, top movers, stale-asset warning |
 | **Onboarding & Import** | First-run 3-step guide; CSV import wizard with preview, error report and idempotent commit |
+| **Market prices** | Sync public daily prices (Yahoo `.BK`) into shared `price_history` (THB only) and suggest prices for a date in Update Entry |
+| **Gold savings** | Buy/sell lots for gold assets with a summary per asset |
+| **Risk** (`/risk`) | Risk of your own stock holdings over a date range you choose: volatility, max drawdown, VaR/ES (95%), risk contribution, equal-risk-contribution weights. The calculation can run in the C# engine or the Python sidecar, and the two are cross-checked |
+| **Research** (`/research`) | Exploratory walk-forward comparison of weighting methods (equal, inverse-vol, ERC, min-variance) against baselines after trading costs, with Deflated Sharpe and cost sensitivity. Returns percentages and ratios only, no money amounts. Limits you set are stored in your browser. It is research, not investment advice |
 
 ## Tech stack
 
 - **Backend:** ASP.NET Core Web API (.NET 10), Entity Framework Core, PostgreSQL, JWT. No mediator: endpoints inject each slice's handler directly.
 - **Frontend:** Nuxt 4 + Nuxt UI 4 in SPA mode, bun, ECharts (`vue-echarts`).
-- All money math uses `decimal`.
+- **Python sidecar** (`backend_py/`, service `quant-py`): numpy/scipy calculations, internal network only, no database access. Optional: if it is down, only the Python engine is reported as unavailable.
+- All money math uses `decimal`. Rates and ratios may use `double`.
 
 ## Architecture
 
@@ -34,10 +39,13 @@ backend/src/
   PortfolioTracker.Api             minimal-API endpoints (one group per feature), error handler
 
 frontend/app/
-  features/{auth,portfolios,update-entry,dashboard,onboarding}/
+  features/{auth,portfolios,update-entry,dashboard,onboarding,risk,research}/
         components/  composables/
   shared/            useApi, useSession, formatters
   pages/             thin route files that pick a feature view
+
+backend_py/          Python sidecar and research scripts (quant_py, scripts, tests)
+quant/               Pinned research data, locked config and limits, reports, golden values
 ```
 
 Rules:
@@ -130,16 +138,27 @@ All routes except auth require a bearer token.
 | `DELETE /api/transactions/{id}` | Delete an entry |
 | `GET /api/dashboard/summary · allocation · history · top-movers` | Dashboard data |
 | `POST /api/import/preview · commit` | CSV import |
+| `POST /api/price-history/sync`, `GET /api/price-history/suggest` | Sync public prices for your tickers / suggest prices for a date |
+| `GET/POST/PUT/DELETE /api/gold/purchases`, `GET /api/gold/summary` | Gold savings lots and summary |
+| `GET /api/risk` | Risk metrics for your stock holdings (`engine` = C# or Python) |
+| `GET /api/research/walkforward` | Walk-forward comparison of weighting methods (percentages and ratios only) |
 
 ## Status
 
 **Verified:** the API end to end with two users (including tenant isolation, carry-forward, import idempotency) and the main browser flow: register → first-run guide → add account → enter a balance → dashboard → history and import pages.
 
+**Tests:**
+- Backend: `dotnet test backend/PortfolioTracker.slnx` (xUnit). It includes cross-checks of the risk and walk-forward maths against the Python engine and MathNet.
+- Python: `python -m unittest discover -s backend_py/tests -v`.
+- Frontend: no automated tests.
+
+**Research and reproduction:** the walk-forward study (data, locked limits, one-shot test result, how to reproduce) is documented in [`quant/README.md`](quant/README.md). Its result is weak and is not a recommendation to trade.
+
 **Not yet done or tested:**
-- No automated tests on either side.
 - Not exercised in a browser: CSV file upload, History delete, "copy latest", Enter-key navigation, mobile layout, dark mode.
 - History can delete but not edit entries. Deleting or editing back-dated entries does not recalculate later positions (the UI reports how many are affected).
-- Deferred "Advanced" features (still designed in the PRD): external cash-flow tagging, price series and fetchers, manual price update, maturity/tax planner, dividend generator, performance analytics (TWR/XIRR), backtest.
+- Deferred features (still designed in the PRD): external cash-flow tagging, price series and other fetchers (funds, crypto), maturity/tax planner, dividend generator, performance analytics (TWR/XIRR), backtest engine.
+- The Risk and Research pages cover stocks only. Funds, gold and cash are not included, and Research limits are stored per browser, not on the server.
 - `nuxt typecheck` is unusable (vue-tsc does not support TypeScript 6); `nuxt build` is the check used.
 
 ## Docs
@@ -147,6 +166,8 @@ All routes except auth require a bearer token.
 - [`doc/PRD-Portfolio-Tracker-v2.md`](doc/PRD-Portfolio-Tracker-v2.md): product spec (Thai); §1.1 Simple Core and §2.1 architecture are the current direction
 - [`doc/portfolio-tracker-schema.sql`](doc/portfolio-tracker-schema.sql): full target schema
 - [`doc/handoff20261019-rebuild.md`](doc/handoff20261019-rebuild.md): what this rebuild covers and what was verified
+- [`quant/README.md`](quant/README.md): research data, locked config, reports and step-by-step reproduction
+- [`backend_py/README.md`](backend_py/README.md): Python sidecar and research scripts
 - [`AGENTS.md`](AGENTS.md): working rules for AI assistants. Never commit or push on the user's behalf.
 - Older handoffs and `doc/backtest-research.md` describe the earlier implementation in `D:\NET_LAB\FinNuxtNet`, kept for reference.
 
