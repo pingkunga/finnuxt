@@ -1,0 +1,15 @@
+{
+ "status": "completed",
+ "started_at": "2026-12-27T15:06:28",
+ "head": "762f6e49076a2f21aa81bef1e66fde463d4572d7",
+ "config_pin": "a7df82e8345c647b995158f66861d74a317a1548e609f7ef62d6b3581786a8d4",
+ "data_sha256": {
+  "prices.csv": "4e9f90ef11b294566b76a7a9aff0afaaa07cdcfc4bbdce02b084ce704469b89b",
+  "benchmark.csv": "408569d3b76daa1589b146fb4e218ef65bec709fce32f04d11cb94bc07221b94",
+  "gold_th.csv": "e08261529826331c0b7d8a8b6febec06a3e4b24ad3a7a35bc5891cfc91764b23"
+ },
+ "rerun_of": null,
+ "window": "2024-11-01..2026-12-24",
+ "finished_at": "2026-12-27T15:08:21",
+ "metrics_sha256": "42d83089dd62f3421e124fdf794daf44496eda139c0b069a2944e46a06148fde"
+}
